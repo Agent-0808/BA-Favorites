@@ -17,9 +17,7 @@ export interface PickerViewElements {
     progressFill: HTMLElement;
     progressText: HTMLElement;
     nextBatchSize: HTMLSelectElement;
-    statFavorites: HTMLElement;
     statRemaining: HTMLElement;
-    statEliminated: HTMLElement;
 }
 
 /**
@@ -288,26 +286,28 @@ export class PickerView {
         return tile;
     }
 
+    /**
+     * 本轮进度：分母是本轮开始时的候选池（roundTotal），
+     * 选出新的 top 进入下一轮后分母重置为新的候选数量。
+     */
     private renderProgress(
         state: PickerStateSnapshot<BaSettings>,
         evaluatingCount: number,
         favoritesCount: number
     ): void {
         const remaining = state.evaluating.length + state.current.length + state.survived.length;
-        const eliminated = state.eliminated.length;
-        const total = remaining + eliminated + favoritesCount;
-        const done = total - remaining;
+        // 旧存档可能缺少 roundTotal，退化为“本轮尚未开始”
+        const roundTotal = state.roundTotal ?? remaining;
+        const done = Math.max(0, roundTotal - remaining);
         const batchSize = Math.max(1, evaluatingCount);
         const batchesLeft = Math.ceil(remaining / batchSize);
 
-        this.elements.progressFill.style.width = total > 0 ? `${(done / total) * 100}%` : '0%';
+        this.elements.progressFill.style.width = roundTotal > 0 ? `${(done / roundTotal) * 100}%` : '0%';
         this.elements.progressText.textContent = remaining > 0
-            ? `已筛选 ${done} / ${total} · 还剩 ${remaining} 位候选 · 约需 ${batchesLeft} 次选择`
-            : `已筛选 ${done} / ${total} · 本轮已全部完成`;
+            ? `本轮已筛选 ${done} / ${roundTotal} · 还剩 ${remaining} 位候选 · 约需 ${batchesLeft} 次选择`
+            : `本轮已全部完成 · 已选出 ${favoritesCount} 位`;
 
-        this.elements.statFavorites.textContent = String(favoritesCount);
         this.elements.statRemaining.textContent = String(remaining);
-        this.elements.statEliminated.textContent = String(eliminated);
     }
 
     private updateButtons(evaluatingCount: number): void {

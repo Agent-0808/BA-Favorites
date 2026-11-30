@@ -25,6 +25,8 @@ export interface PickerStateSnapshot<S extends PickerSettings = PickerSettings> 
   current: string[];
   evaluating: string[];
   favorites: string[];
+  /** 本轮开始时的候选池大小，用于计算本轮进度；旧存档可能缺失。 */
+  roundTotal?: number;
   settings: S;
 }
 

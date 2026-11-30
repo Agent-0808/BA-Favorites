@@ -243,9 +243,7 @@ async function boot(): Promise<void> {
                 progressFill: byId('progressFill'),
                 progressText: byId('progressText'),
                 nextBatchSize: byId<HTMLSelectElement>('nextBatchSize'),
-                statFavorites: byId('statFavorites'),
-                statRemaining: byId('statRemaining'),
-                statEliminated: byId('statEliminated')
+                statRemaining: byId('statRemaining')
             }, resultPage);
 
             byId<HTMLButtonElement>('resetBtn').addEventListener('click', () => {

@@ -44,6 +44,8 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
         favorites: []
     };
     batchSize = 0;
+    /** 本轮开始时的候选池大小，用于“本轮进度”的分母。 */
+    roundTotal = 0;
     /** 仅作用于下一批的临时数量，不写入存档。 */
     private nextBatchSize: number | null = null;
     missingItems?: string[];
@@ -71,6 +73,7 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
             current: [...this.arrays.current],
             evaluating: [...this.arrays.evaluating],
             favorites: [...this.arrays.favorites],
+            roundTotal: this.roundTotal,
             settings: deepCopy(this.settings) as S
         };
     }
@@ -91,6 +94,7 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
             favorites: []
         };
         this.batchSize = this.getBatchSize(this.arrays.current.length);
+        this.roundTotal = this.arrays.current.length;
 
         shuffle(this.arrays.current);
 
@@ -118,6 +122,8 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
             favorites: [...state.favorites]
         };
         this.batchSize = this.arrays.evaluating.length;
+        // 旧存档没有 roundTotal 时，退化为“本轮从头开始”
+        this.roundTotal = state.roundTotal ?? this.remainingInRound();
 
         this.validate();
     }
@@ -141,6 +147,8 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
 
         this.validate();
         this.resetBatchSize();
+        // 切换设置后候选池会变化，本轮进度重新计算
+        this.roundTotal = this.remainingInRound();
     }
 
     setNextBatchSize(size: number | null): void {
@@ -222,6 +230,11 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
             this.getBatchSize(this.arrays.current.length + this.arrays.survived.length)
         );
         this.batchSize = this.arrays.evaluating.length;
+    }
+
+    /** 本轮尚未处理完的候选数量（evaluating + current + survived）。 */
+    private remainingInRound(): number {
+        return this.arrays.evaluating.length + this.arrays.current.length + this.arrays.survived.length;
     }
 
     /* 状态校验 */
@@ -420,6 +433,8 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
         this.arrays.current = this.arrays.current.concat(
             this.arrays.survived.splice(0, this.arrays.survived.length)
         );
+        // 新一轮的候选池即当前 current，作为本轮进度分母
+        this.roundTotal = this.arrays.current.length;
         // 为新轮次选一个合适的批次大小，然后展示下一批
         this.batchSize = this.getBatchSize(this.arrays.current.length);
         this.nextBatch();
@@ -647,6 +662,7 @@ export class Picker<T extends PickerItem = PickerItem, S extends PickerSettings 
             current: [...parsed.current],
             evaluating: [...parsed.evaluating],
             favorites: [...parsed.favorites],
+            roundTotal: parsed.roundTotal,
             settings: deepCopy(parsed.settings ?? {}) as S
         };
     }
@@ -795,6 +811,7 @@ function isStateSnapshot<S extends PickerSettings>(value: unknown): value is Pic
         isStringArray(value.current) &&
         isStringArray(value.evaluating) &&
         isStringArray(value.favorites) &&
+        (value.roundTotal === undefined || typeof value.roundTotal === 'number') &&
         (value.settings === undefined || isRecord(value.settings))
     );
 }
