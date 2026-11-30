@@ -244,10 +244,11 @@ export class PickerView {
 
         grid.classList.toggle('is-expanded', this.favoritesExpanded);
         grid.style.maxHeight = `${Math.ceil(rowHeight * visibleRows + rowGap * (visibleRows - 1))}px`;
-        if (!this.favoritesExpanded) grid.scrollTop = 0;
+        // 收起时滚动到底部，露出最新加入的最后几行
+        if (!this.favoritesExpanded) grid.scrollTop = grid.scrollHeight;
 
         toggleFavoritesBtn.hidden = totalRows <= previewRows;
-        toggleFavoritesBtn.textContent = this.favoritesExpanded ? '收起' : `展开全部 · ${items.length}`;
+        toggleFavoritesBtn.textContent = this.favoritesExpanded ? '收起' : '展开全部';
         toggleFavoritesBtn.setAttribute('aria-expanded', String(this.favoritesExpanded));
     }
 

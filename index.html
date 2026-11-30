@@ -206,19 +206,25 @@
                     </div>
 
                     <div class="actions">
-                        <button type="button" class="ba-btn ba-btn--accent" id="pickBtn">Pick</button>
-                        <button type="button" class="ba-btn" id="passBtn">Pass</button>
-                        <button type="button" class="ba-btn ba-btn--ghost" id="undoBtn">Undo</button>
-                        <button type="button" class="ba-btn ba-btn--ghost" id="redoBtn">Redo</button>
+                        <div class="actions-group">
+                            <button type="button" class="ba-btn ba-btn--accent" id="pickBtn">Pick</button>
+                            <button type="button" class="ba-btn" id="passBtn">Pass</button>
+                        </div>
+                        <div class="actions-group">
+                            <button type="button" class="ba-btn ba-btn--gray" id="undoBtn">Undo</button>
+                            <button type="button" class="ba-btn ba-btn--gray" id="redoBtn">Redo</button>
+                        </div>
                     </div>
                 </section>
 
                 <section class="favorites">
                     <div class="favorites-head">
                         <div class="section-title">我的最爱</div>
-                        <span class="favorites-meta" id="favoritesMeta">0 个</span>
-                        <button type="button" class="ba-btn ba-btn--ghost ba-btn--sm" id="toggleFavoritesBtn" hidden>展开全部</button>
-                        <button type="button" class="ba-btn ba-btn--gray ba-btn--sm" id="resultBtn" disabled>结果</button>
+                        <div class="favorites-actions">
+                            <span class="favorites-meta" id="favoritesMeta">0 个</span>
+                            <button type="button" class="ba-btn ba-btn--ghost ba-btn--sm" id="toggleFavoritesBtn" hidden>展开全部</button>
+                            <button type="button" class="ba-btn ba-btn--gray ba-btn--sm" id="resultBtn" disabled>结果</button>
+                        </div>
                     </div>
                     <div class="tile-grid tile-grid--small favorites-grid" id="favorites"></div>
                 </section>

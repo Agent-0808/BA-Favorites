@@ -101,6 +101,15 @@
     margin-bottom: 0;
 }
 
+/* 操作组整体换行，避免“结果”按钮在窄屏下被单独挤走 */
+.favorites-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 10px;
+    align-items: center;
+    margin-left: auto;
+}
+
 .favorites-meta {
     font-size: 12px;
     font-weight: 600;
@@ -210,10 +219,28 @@
 
 .actions {
     display: flex;
+    /* 空间不足时 Undo/Redo 整组换行，与 Pick/Pass 分开 */
     flex-wrap: wrap;
     gap: 10px;
     justify-content: center;
     margin-top: 18px;
+}
+
+.actions-group {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 10px;
+    /* 两组对称撑开；换行判断基于按钮自然宽度：
+       空间不足时先收缩留白（上限内），实在放不下才整组换行 */
+    flex: 1 1 auto;
+    max-width: 270px;
+    min-width: 120px;
+}
+
+.actions-group .ba-btn {
+    flex: 1 1 auto;
+    max-width: 200px;
+    min-width: 0;
 }
 
 /* ---------- 页头图标链接（GitHub / 关于） ---------- */
@@ -517,6 +544,16 @@
 
     .progress-text {
         font-size: 11px;
+    }
+
+    /* 窄屏收窄操作按钮与间距 */
+    .actions,
+    .actions-group {
+        gap: 6px;
+    }
+
+    .actions .ba-btn {
+        padding: 0 12px;
     }
 
     .ba-dialog {

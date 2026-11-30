@@ -78,6 +78,7 @@
 .ba-btn--accent {
     --btn-bg: var(--ba-btn-yellow);
     --btn-edge: var(--ba-btn-yellow-edge);
+    color: var(--ba-btn-yellow-text);
 }
 
 /* 灰色按钮：未选中的 tab、取消类操作 */
