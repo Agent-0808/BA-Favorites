@@ -30,6 +30,12 @@ export class PickerView {
     private favoritesExpanded = false;
     /** 上一次渲染的进度条百分比，用于本轮重置动画的起点。 */
     private lastProgressPercent = 0;
+    /** 上一次渲染的候选批次 id 串，用于判断是否需要播放翻牌入场。 */
+    private lastEvaluatingKey = '';
+    /** 上一次渲染的最爱数量，用于判断是否有新 top 加入列表。 */
+    private lastFavoritesCount = 0;
+    /** 新最爱入场动画的清理计时器。 */
+    private favoriteEnterTimer: number | undefined;
 
     constructor(
         private readonly picker: Picker<BaItem, BaSettings>,
@@ -39,6 +45,9 @@ export class PickerView {
         this.initNextBatchOptions();
         this.bindEvents();
         this.initSortable();
+        // 初始渲染不播放入场动画
+        this.lastEvaluatingKey = this.evaluatingKey(this.picker.getEvaluating());
+        this.lastFavoritesCount = this.picker.getFavorites().length;
         this.update();
     }
 
@@ -69,7 +78,13 @@ export class PickerView {
             if (!evaluatingIds.has(id)) this.selected.delete(id);
         }
 
-        this.renderEvaluating(evaluating);
+        const evaluatingKey = this.evaluatingKey(evaluating);
+        const batchChanged = evaluatingKey !== this.lastEvaluatingKey;
+        this.lastEvaluatingKey = evaluatingKey;
+        const favoritesAdded = favorites.length > this.lastFavoritesCount;
+        this.lastFavoritesCount = favorites.length;
+
+        this.renderEvaluating(evaluating, batchChanged);
         this.renderFavorites(favorites);
         this.renderProgress(state, favorites.length);
         this.updateButtons(evaluating.length);
@@ -77,6 +92,26 @@ export class PickerView {
         this.elements.nextBatchSize.value = String(this.picker.getNextBatchSize() ?? 0);
         this.fitNames();
         this.layoutFavorites();
+        // 布局与滚动定位完成后再播放入场，避免动画被滚动打断
+        if (favoritesAdded) this.animateNewFavorite();
+    }
+
+    /** 批次标识：ids 顺序变化即视为换了一批。 */
+    private evaluatingKey(items: BaItem[]): string {
+        return items.map(item => item.id).join('|');
+    }
+
+    /** 最新加入的最爱从右侧滑入。 */
+    private animateNewFavorite(): void {
+        const items = this.elements.favorites.querySelectorAll<HTMLElement>('.fav-item');
+        const last = items[items.length - 1];
+        if (!last) return;
+        last.classList.add('is-entering');
+        // 动画结束后必须移除类名：fill-mode 会让动画的最终帧一直生效
+        window.clearTimeout(this.favoriteEnterTimer);
+        this.favoriteEnterTimer = window.setTimeout(() => {
+            last.classList.remove('is-entering');
+        }, 600);
     }
 
     /**
@@ -166,7 +201,7 @@ export class PickerView {
         });
     }
 
-    private renderEvaluating(items: BaItem[]): void {
+    private renderEvaluating(items: BaItem[], animate: boolean): void {
         const container = this.elements.evaluating;
         container.innerHTML = '';
 
@@ -180,11 +215,18 @@ export class PickerView {
             return;
         }
 
-        for (const item of items) {
+        const STAGGER_MS = 35;
+        const MAX_STAGGER_MS = 300;
+        items.forEach((item, index) => {
             const tile = this.createTile(item, true);
             if (this.selected.has(item.id)) tile.classList.add('selected');
+            if (animate) {
+                // 逐张翻入；延迟封顶，避免大批次等待过久
+                tile.classList.add('is-entering');
+                tile.style.animationDelay = `${Math.min(index * STAGGER_MS, MAX_STAGGER_MS)}ms`;
+            }
             container.append(tile);
-        }
+        });
     }
 
     private renderFavorites(items: BaItem[]): void {

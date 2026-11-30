@@ -80,6 +80,22 @@
     transform-origin: bottom center;
 }
 
+/* 新一批候选卡片的翻牌入场；transform 需带上斜切，避免动画期间卡片“变正” */
+@keyframes tile-flip-in {
+    from {
+        opacity: 0;
+        transform: perspective(700px) skewX(var(--ba-skew)) rotateY(-80deg) scale(0.92);
+    }
+    to {
+        opacity: 1;
+        transform: perspective(700px) skewX(var(--ba-skew)) rotateY(0deg) scale(1);
+    }
+}
+
+.tile.is-entering {
+    animation: tile-flip-in 0.42s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
 /* ---------- 我的最爱（页面底部） ---------- */
 
 .favorites {
@@ -135,6 +151,43 @@
     flex-direction: column;
     gap: 5px;
     width: var(--tile-width);
+}
+
+/* 新最爱从右侧滑入，排名条随之微弹；起点在容器右缘之外，形成“入场”感 */
+@keyframes favorite-enter {
+    from {
+        opacity: 0;
+        transform: translateX(72px) scale(0.88);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
+}
+
+/* 排名条本身带斜切 + 1.18 放大，弹跳关键帧必须带上这两项，
+   否则动画结束后会覆盖基础样式，导致数字大小/倾斜与其它卡片不一致 */
+@keyframes rank-pop {
+    0% {
+        opacity: 0;
+        transform: skewX(var(--ba-skew-back)) scale(0.6);
+    }
+    60% {
+        opacity: 1;
+        transform: skewX(var(--ba-skew-back)) scale(1.4);
+    }
+    100% {
+        opacity: 1;
+        transform: skewX(var(--ba-skew-back)) scale(1.18);
+    }
+}
+
+.fav-item.is-entering {
+    animation: favorite-enter 0.42s cubic-bezier(0.16, 0.84, 0.28, 1.02) both;
+}
+
+.fav-item.is-entering .tile-love {
+    animation: rank-pop 0.36s ease-out 0.14s both;
 }
 
 /* 半透明条带：粉色爱心 + 排名 */
@@ -595,5 +648,14 @@
 
     .result-body {
         padding: 16px 14px 24px;
+    }
+}
+
+/* 尊重系统的“减少动态效果”设置 */
+@media (prefers-reduced-motion: reduce) {
+    .tile.is-entering,
+    .fav-item.is-entering,
+    .fav-item.is-entering .tile-love {
+        animation: none;
     }
 }
