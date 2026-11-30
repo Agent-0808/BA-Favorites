@@ -28,6 +28,8 @@ export class PickerView {
     private readonly selected = new Set<string>();
     /** 底部最爱区是否展开显示全部排名。 */
     private favoritesExpanded = false;
+    /** 上一次渲染的进度条百分比，用于本轮重置动画的起点。 */
+    private lastProgressPercent = 0;
 
     constructor(
         private readonly picker: Picker<BaItem, BaSettings>,
@@ -69,7 +71,7 @@ export class PickerView {
 
         this.renderEvaluating(evaluating);
         this.renderFavorites(favorites);
-        this.renderProgress(state, evaluating.length, favorites.length);
+        this.renderProgress(state, favorites.length);
         this.updateButtons(evaluating.length);
         this.elements.resultBtn.disabled = favorites.length === 0;
         this.elements.nextBatchSize.value = String(this.picker.getNextBatchSize() ?? 0);
@@ -138,6 +140,11 @@ export class PickerView {
         this.elements.toggleFavoritesBtn.addEventListener('click', () => {
             this.favoritesExpanded = !this.favoritesExpanded;
             this.layoutFavorites();
+        });
+
+        // 进度条重置动画结束后移除类名，方便下次重新触发
+        this.elements.progressFill.addEventListener('animationend', () => {
+            this.elements.progressFill.classList.remove('is-resetting');
         });
 
         // 列数随窗口宽度变化，重新计算最爱区可见行数
@@ -287,27 +294,59 @@ export class PickerView {
     }
 
     /**
-     * 本轮进度：分母是本轮开始时的候选池（roundTotal），
-     * 选出新的 top 进入下一轮后分母重置为新的候选数量。
+     * 本轮进度：分母是上一次选出 top 后的候选池（cycleTotal）。
+     * 选出 top 只需淘汰“候选数 - 1”位，赢家本身不会被筛掉，
+     * 因此分母用 cycleTotal - 1，条会在 top 产生时自然到 100%。
      */
     private renderProgress(
         state: PickerStateSnapshot<BaSettings>,
-        evaluatingCount: number,
         favoritesCount: number
     ): void {
-        const remaining = state.evaluating.length + state.current.length + state.survived.length;
-        // 旧存档可能缺少 roundTotal，退化为“本轮尚未开始”
-        const roundTotal = state.roundTotal ?? remaining;
-        const done = Math.max(0, roundTotal - remaining);
-        const batchSize = Math.max(1, evaluatingCount);
-        const batchesLeft = Math.ceil(remaining / batchSize);
+        const candidates = state.evaluating.length + state.current.length + state.survived.length;
+        // 旧存档可能缺少 cycleTotal，退化为“本轮尚未开始”
+        const cycleTotal = state.cycleTotal ?? candidates;
+        const done = Math.min(cycleTotal, Math.max(0, cycleTotal - candidates));
+        // 只剩 1 位候选时无需再选，直接视为完成
+        const denominator = Math.max(1, cycleTotal - 1);
+        const percent = candidates <= 1
+            ? 100
+            : Math.min(100, (done / denominator) * 100);
 
-        this.elements.progressFill.style.width = roundTotal > 0 ? `${(done / roundTotal) * 100}%` : '0%';
-        this.elements.progressText.textContent = remaining > 0
-            ? `本轮已筛选 ${done} / ${roundTotal} · 还剩 ${remaining} 位候选 · 约需 ${batchesLeft} 次选择`
-            : `本轮已全部完成 · 已选出 ${favoritesCount} 位`;
+        this.applyProgress(percent);
 
-        this.elements.statRemaining.textContent = String(remaining);
+        if (candidates > 1) {
+            this.elements.progressText.textContent =
+                `本轮进度 ${done} / ${denominator} · 场上 ${candidates} 位候选`;
+        } else if (candidates === 1) {
+            this.elements.progressText.textContent = '本轮只剩最后 1 位候选';
+        } else {
+            this.elements.progressText.textContent = `本轮已全部完成 · 已选出 ${favoritesCount} 位`;
+        }
+
+        this.elements.statRemaining.textContent = String(candidates);
+    }
+
+    /**
+     * 更新进度条宽度。新一轮开始时播放“补满再淡出”的动画，
+     * 避免进度条从接近满直接向左退回 0。
+     */
+    private applyProgress(percent: number): void {
+        const fill = this.elements.progressFill;
+        const resetRound = percent === 0 && this.lastProgressPercent > 0;
+
+        if (resetRound) {
+            // 动画从上一帧的百分比起步，补满后淡出；基础宽度保持在 0%
+            fill.style.setProperty('--progress-start', `${this.lastProgressPercent}%`);
+            fill.style.width = '0%';
+            fill.classList.remove('is-resetting');
+            void fill.offsetWidth; // 强制重排，允许重复触发动画
+            fill.classList.add('is-resetting');
+        } else {
+            fill.classList.remove('is-resetting');
+            fill.style.width = `${percent}%`;
+        }
+
+        this.lastProgressPercent = percent;
     }
 
     private updateButtons(evaluatingCount: number): void {

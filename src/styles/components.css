@@ -210,6 +210,30 @@
     transition: width 0.25s ease;
 }
 
+/* 选出新 top、本轮重置时：先补满，再淡出为空的进度条 */
+@keyframes progress-round-reset {
+    0% {
+        width: var(--progress-start, 100%);
+        opacity: 1;
+    }
+    30% {
+        width: 100%;
+        opacity: 1;
+    }
+    70% {
+        width: 100%;
+        opacity: 1;
+    }
+    100% {
+        width: 100%;
+        opacity: 0;
+    }
+}
+
+.progress-fill.is-resetting {
+    animation: progress-round-reset 0.5s ease-out forwards;
+}
+
 .progress-text {
     margin-top: 8px;
     font-size: 12px;

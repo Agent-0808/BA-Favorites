@@ -44,8 +44,8 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
         favorites: []
     };
     batchSize = 0;
-    /** 本轮开始时的候选池大小，用于“本轮进度”的分母。 */
-    roundTotal = 0;
+    /** 本轮（从上一个 top 选出后到下一个 top 产生前）开始时的候选池大小，作为进度分母。 */
+    cycleTotal = 0;
     /** 仅作用于下一批的临时数量，不写入存档。 */
     private nextBatchSize: number | null = null;
     missingItems?: string[];
@@ -73,7 +73,7 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
             current: [...this.arrays.current],
             evaluating: [...this.arrays.evaluating],
             favorites: [...this.arrays.favorites],
-            roundTotal: this.roundTotal,
+            cycleTotal: this.cycleTotal,
             settings: deepCopy(this.settings) as S
         };
     }
@@ -94,7 +94,7 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
             favorites: []
         };
         this.batchSize = this.getBatchSize(this.arrays.current.length);
-        this.roundTotal = this.arrays.current.length;
+        this.cycleTotal = this.arrays.current.length;
 
         shuffle(this.arrays.current);
 
@@ -122,8 +122,8 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
             favorites: [...state.favorites]
         };
         this.batchSize = this.arrays.evaluating.length;
-        // 旧存档没有 roundTotal 时，退化为“本轮从头开始”
-        this.roundTotal = state.roundTotal ?? this.remainingInRound();
+        // 旧存档没有 cycleTotal 时，退化为“本轮从头开始”
+        this.cycleTotal = state.cycleTotal ?? this.candidatesInPlay();
 
         this.validate();
     }
@@ -148,7 +148,7 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
         this.validate();
         this.resetBatchSize();
         // 切换设置后候选池会变化，本轮进度重新计算
-        this.roundTotal = this.remainingInRound();
+        this.cycleTotal = this.candidatesInPlay();
     }
 
     setNextBatchSize(size: number | null): void {
@@ -232,8 +232,8 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
         this.batchSize = this.arrays.evaluating.length;
     }
 
-    /** 本轮尚未处理完的候选数量（evaluating + current + survived）。 */
-    private remainingInRound(): number {
+    /** 仍未出局的候选数量（evaluating + current + survived），即页面上的“剩余候选”。 */
+    private candidatesInPlay(): number {
         return this.arrays.evaluating.length + this.arrays.current.length + this.arrays.survived.length;
     }
 
@@ -426,6 +426,8 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
                 this.addToFavorites(favorite);
             }
             this.nextRound();
+            // 选出 top 后开始新一轮：候选池为复活后的 survivors
+            this.cycleTotal = this.candidatesInPlay();
             return;
         }
         shuffle(this.arrays.survived);
@@ -433,8 +435,6 @@ export class PickerState<S extends PickerSettings = PickerSettings> {
         this.arrays.current = this.arrays.current.concat(
             this.arrays.survived.splice(0, this.arrays.survived.length)
         );
-        // 新一轮的候选池即当前 current，作为本轮进度分母
-        this.roundTotal = this.arrays.current.length;
         // 为新轮次选一个合适的批次大小，然后展示下一批
         this.batchSize = this.getBatchSize(this.arrays.current.length);
         this.nextBatch();
@@ -662,7 +662,7 @@ export class Picker<T extends PickerItem = PickerItem, S extends PickerSettings 
             current: [...parsed.current],
             evaluating: [...parsed.evaluating],
             favorites: [...parsed.favorites],
-            roundTotal: parsed.roundTotal,
+            cycleTotal: parsed.cycleTotal,
             settings: deepCopy(parsed.settings ?? {}) as S
         };
     }
@@ -811,7 +811,7 @@ function isStateSnapshot<S extends PickerSettings>(value: unknown): value is Pic
         isStringArray(value.current) &&
         isStringArray(value.evaluating) &&
         isStringArray(value.favorites) &&
-        (value.roundTotal === undefined || typeof value.roundTotal === 'number') &&
+        (value.cycleTotal === undefined || typeof value.cycleTotal === 'number') &&
         (value.settings === undefined || isRecord(value.settings))
     );
 }
