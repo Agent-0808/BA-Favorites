@@ -72,11 +72,11 @@ export interface BaSettings extends PickerSettings {
   includeNpcs: boolean;
   /** 是否包含常规 NPC学生（is_npc 为 true 且 tier 为 normal）。 */
   includeNpcStudents: boolean;
-  /** 是否把 tier 为 mob 的杂鱼酱（路人学生）纳入候选池。 */
+  /** 是否把 tier 为 mob 的杂鱼酱（路人学生）纳入候选池（需同时开启 NPC 总开关）。 */
   includeMobs: boolean;
-  /** 是否把 tier 为 other 的机器人 / Boss 等纳入候选池。 */
+  /** 是否把 tier 为 other 的机器人 / Boss 等纳入候选池（需同时开启 NPC 总开关）。 */
   includeOthers: boolean;
-  /** 是否把 tier 为 nameonly 的“只有名字”角色纳入候选池。 */
+  /** 是否把 tier 为 nameonly 的“只有名字”角色纳入候选池（独立于学生 / NPC 总开关）。 */
   includeNameOnly: boolean;
   /** 空数组表示包含该类别全部学校。 */
   studentSchools: number[];

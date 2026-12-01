@@ -213,15 +213,16 @@ export function createStartScreen(root: HTMLElement, options: StartScreenOptions
   }
 
   function refresh(): void {
-    // 指定实装范围（非“不限”）时 NPC 必然全部被排除，禁用整栏选项
+    // 指定实装范围（非“不限”）时这些分类必然全部被排除，禁用整栏选项
     const scopeLimited = draft.serverScope !== 'all';
-    const npcEnabled = draft.includeNpcs && !scopeLimited;
     includeNpcs.disabled = scopeLimited;
-    npcSubToggles.classList.toggle('is-disabled', !npcEnabled);
-    for (const input of [includeNpcStudents, includeMobs, includeOthers, includeNameOnly]) {
-      input.disabled = !npcEnabled;
-    }
-    npcSchoolsEl.classList.toggle('is-disabled', !npcEnabled);
+    npcSubToggles.classList.toggle('is-disabled', scopeLimited);
+    // NPC学生 / 杂鱼酱 / 其他跟随 NPC 总开关；只有名字独立
+    includeNpcStudents.disabled = scopeLimited || !draft.includeNpcs;
+    includeMobs.disabled = scopeLimited || !draft.includeNpcs;
+    includeOthers.disabled = scopeLimited || !draft.includeNpcs;
+    includeNameOnly.disabled = scopeLimited;
+    npcSchoolsEl.classList.toggle('is-disabled', scopeLimited);
 
     const filtered = items.filter(item => matchesBaScope(item, draft));
     itemCount.textContent = String(filtered.length);
@@ -262,11 +263,12 @@ export function createStartScreen(root: HTMLElement, options: StartScreenOptions
     studentCount.textContent = `${groups.students.length} 所学校`;
     npcCount.textContent = `${groups.npcs.length} 所学校`;
 
-    renderChips(studentSchoolsEl, groups.students, () => draft.studentSchools, !draft.includeStudents, ids => {
+    // 学校过滤对所有 tier 生效，chips 不随总开关禁用（NPC 侧由 refresh 按实装范围控制）
+    renderChips(studentSchoolsEl, groups.students, () => draft.studentSchools, false, ids => {
       draft.studentSchools = ids;
       refresh();
     });
-    renderChips(npcSchoolsEl, groups.npcs, () => draft.npcSchools, !draft.includeNpcs, ids => {
+    renderChips(npcSchoolsEl, groups.npcs, () => draft.npcSchools, false, ids => {
       draft.npcSchools = ids;
       refresh();
     });

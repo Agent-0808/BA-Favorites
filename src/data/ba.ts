@@ -195,24 +195,28 @@ export function toSchoolGroups(items: BaItem[], schools: School[]): SchoolGroups
   return { students: toOptions(false), npcs: toOptions(true) };
 }
 
-/** 判断 item 是否落在当前角色范围内（路人、学生/NPC 总开关、学校、实装范围）。 */
+/** 判断 item 是否落在当前角色范围内（分类开关、学生/NPC 总开关、学校、实装范围）。 */
 export function matchesBaScope(item: BaItem, settings: BaSettings): boolean {
-  // 杂鱼酱、机器人 / Boss、“只有名字”的角色默认隐藏，仅在显式开启后参与
-  if (item.tier === 'mob' && !settings.includeMobs) return false;
-  if (item.tier === 'other' && !settings.includeOthers) return false;
+  // “只有名字”由独立分类开关控制，不受学生 / NPC 总开关约束
   if (item.tier === 'nameonly' && !settings.includeNameOnly) return false;
+  // 杂鱼酱 / 机器人 / Boss 跟随 NPC 总开关，再由各自分类开关控制
+  if (item.tier === 'mob' && (!settings.includeNpcs || !settings.includeMobs)) return false;
+  if (item.tier === 'other' && (!settings.includeNpcs || !settings.includeOthers)) return false;
 
-  if (item.isNpc) {
-    if (!settings.includeNpcs) return false;
-    // 常规 NPC学生 可单独关闭，杂鱼酱 / 其他 / 只有名字 由下面的分类开关控制
-    if (item.tier === 'normal' && !settings.includeNpcStudents) return false;
-    const schoolIds = settings.npcSchools ?? [];
-    if (schoolIds.length > 0 && !schoolIds.includes(item.schoolId)) return false;
-  } else {
-    if (!settings.includeStudents) return false;
-    const schoolIds = settings.studentSchools ?? [];
-    if (schoolIds.length > 0 && !schoolIds.includes(item.schoolId)) return false;
+  // 总开关只约束常规 tier
+  if (item.tier === 'normal') {
+    if (item.isNpc) {
+      if (!settings.includeNpcs) return false;
+      // 常规 NPC学生 可单独关闭
+      if (!settings.includeNpcStudents) return false;
+    } else if (!settings.includeStudents) {
+      return false;
+    }
   }
+
+  // 学校过滤对所有 tier 生效，按 is_npc 走对应的学校列表
+  const schoolIds = (item.isNpc ? settings.npcSchools : settings.studentSchools) ?? [];
+  if (schoolIds.length > 0 && !schoolIds.includes(item.schoolId)) return false;
 
   switch (settings.serverScope) {
     case 'jp':
