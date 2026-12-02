@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import type { BaItem } from '../core/types';
+import { computePreferenceProfile, type NumericProfile, type ShapeProfile } from '../data/stats';
 
 export interface ResultPageElements {
     screen: HTMLElement;
@@ -7,10 +8,24 @@ export interface ResultPageElements {
     grid: HTMLElement;
     count: HTMLElement;
     backBtn: HTMLButtonElement;
+    /** 「喜好速写」统计区块容器。 */
+    profile: HTMLElement;
 }
 
 /** 瓦片的宽高比，与 CSS 的 aspect-ratio 保持一致。 */
 const TILE_ASPECT = 456 / 404;
+
+/** 创建带类名的元素，减少统计区块里的重复代码。 */
+function element<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    className: string,
+    text?: string
+): HTMLElementTagNameMap[K] {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
 
 /**
  * “结果”页：只读展示已排好的最爱，返回后继续原来的排序进度。
@@ -18,6 +33,8 @@ const TILE_ASPECT = 456 / 404;
  */
 export class ResultPage {
     private items: BaItem[] = [];
+    /** 与本次选择同源的全体候选，作为统计基准。 */
+    private roster: BaItem[] = [];
     private isOpen = false;
 
     constructor(
@@ -34,9 +51,10 @@ export class ResultPage {
         });
     }
 
-    open(items: BaItem[]): void {
+    open(items: BaItem[], roster: BaItem[] = []): void {
         if (items.length === 0) return;
         this.items = items;
+        this.roster = roster;
         this.isOpen = true;
         this.elements.pickerScreen.hidden = true;
         this.elements.screen.hidden = false;
@@ -92,6 +110,169 @@ export class ResultPage {
             wrapper.append(tile, name);
             grid.append(wrapper);
         });
+
+        this.renderStats();
+    }
+
+    /** 渲染网格下方的「我的偏好」；三个维度都不可用时整块隐藏。 */
+    private renderStats(): void {
+        const root = this.elements.profile;
+        root.innerHTML = '';
+
+        const profile = computePreferenceProfile(this.items, this.roster, CONFIG.preferenceStats);
+        const hasAny = Boolean(profile.age || profile.height || profile.bodyShape);
+        root.hidden = !hasAny;
+        if (!hasAny) return;
+
+        const head = element('div', 'preference-head');
+        head.append(element('h2', 'section-title', '我的偏好'));
+        root.append(head);
+
+        const cards = element('div', 'stats preference-stats');
+        if (profile.age) cards.append(this.createStatCard('平均年龄', `${profile.age.mean.toFixed(1)} 岁`));
+        if (profile.height) cards.append(this.createStatCard('平均身高', `${Math.round(profile.height.mean)} cm`));
+        if (profile.bodyShape) cards.append(this.createStatCard('偏爱体型', profile.bodyShape.mostCommon));
+        root.append(cards);
+
+        const charts = element('div', 'preference-charts');
+        if (profile.age) charts.append(this.renderAge(profile.age));
+        if (profile.height) charts.append(this.renderHeight(profile.height));
+        if (profile.bodyShape) charts.append(this.renderShape(profile.bodyShape));
+        root.append(charts);
+
+        root.append(element('p', 'preference-note', '按名次加权 · 无档案的角色不计入'));
+    }
+
+    private createStatCard(label: string, value: string): HTMLElement {
+        const card = element('div', 'stat');
+        card.append(element('span', 'stat-label', label), element('span', 'stat-value', value));
+        return card;
+    }
+
+    private createChartHead(title: string, cover: string): HTMLElement {
+        const head = element('div', 'pref-chart-head');
+        head.append(element('span', 'pref-chart-title', title), element('span', 'pref-chart-cover', cover));
+        return head;
+    }
+
+    /** 年龄竖柱：无坐标轴，柱顶数值胶囊，柱下岁数。 */
+    private renderAge(profile: NumericProfile): HTMLElement {
+        const figure = element('figure', 'pref-chart pref-chart--age');
+        figure.append(this.createChartHead('年龄分布', `有档案 ${profile.validCount} / ${profile.total} 位`));
+
+        // 跨度过大时只保留出现过的年龄，避免柱子过密
+        const points = profile.distribution.length <= 7
+            ? profile.distribution
+            : profile.distribution.filter(point => point.count > 0);
+        const maxCount = Math.max(1, ...points.map(point => point.count));
+
+        const bars = element('div', 'pref-bars');
+        for (const point of points) {
+            const column = element('div', 'pref-bar-col');
+            const track = element('div', 'pref-bar-track');
+            const bar = element('div', `pref-bar${point.count === maxCount ? ' is-top' : ''}`);
+            bar.style.height = `${Math.max(3, (point.count / maxCount) * 100)}%`;
+            bar.append(element('span', 'pref-bar-value', String(point.count)));
+            track.append(bar);
+            column.append(track, element('span', 'pref-bar-label', String(point.value)));
+            bars.append(column);
+        }
+        figure.append(bars);
+        return figure;
+    }
+
+    /** 身高尺：点带图，圆点大小对应名次，虚线标出你与全体的均值。 */
+    private renderHeight(profile: NumericProfile): HTMLElement {
+        const figure = element('figure', 'pref-chart pref-chart--height');
+        figure.append(this.createChartHead('身高分布', `有档案 ${profile.validCount} / ${profile.total} 位`));
+
+        // 范围取当前样本与全体均值的最小/最大值，向外取整到 5cm
+        const values = profile.samples.map(sample => sample.value);
+        const lo = Math.floor(Math.min(...values, profile.baselineMean) / 5) * 5;
+        const hi = Math.ceil(Math.max(...values, profile.baselineMean) / 5) * 5;
+        const span = Math.max(1, hi - lo);
+        const ratio = (value: number): number => Math.min(1, Math.max(0, (value - lo) / span));
+
+        const ruler = element('div', 'pref-ruler');
+        const track = element('div', 'pref-ruler-track');
+
+        const addMean = (value: number, variant: 'mine' | 'all', label: string): void => {
+            const marker = element('span', `pref-ruler-mean${variant === 'all' ? ' is-all' : ''}`);
+            marker.style.left = `${ratio(value) * 100}%`;
+            marker.append(element('span', 'pref-ruler-mean-label', label));
+            track.append(marker);
+        };
+        if (profile.baselineCount > 0) addMean(profile.baselineMean, 'all', `全体 ${Math.round(profile.baselineMean)} cm`);
+        addMean(profile.mean, 'mine', `平均 ${Math.round(profile.mean)} cm`);
+
+        // 点越大代表名次越靠前；相邻点上下错开减少重叠
+        profile.samples.forEach((sample, index) => {
+            const size = Math.max(9, 16 - (sample.rank - 1) * 0.8);
+            const dot = element('span', 'pref-dot');
+            dot.style.left = `${ratio(sample.value) * 100}%`;
+            dot.style.top = `${index % 2 === 0 ? 14 : 34}px`;
+            dot.style.setProperty('--dot-size', `${size.toFixed(1)}px`);
+            dot.title = `${sample.value} cm`;
+            track.append(dot);
+        });
+        ruler.append(track);
+
+        // 刻度按区间自动取 5cm 或 10cm 一档，并保证两端都有标签
+        const step = span <= 50 ? 5 : 10;
+        const tickValues: number[] = [];
+        for (let value = lo; value <= hi; value += step) tickValues.push(value);
+        if (tickValues[tickValues.length - 1] !== hi) tickValues.push(hi);
+
+        const ticks = element('div', 'pref-ruler-ticks');
+        for (const value of tickValues) {
+            const tick = element('span', 'pref-ruler-tick', String(value));
+            tick.style.left = `${ratio(value) * 100}%`;
+            ticks.append(tick);
+        }
+        ruler.append(ticks);
+        figure.append(ruler);
+        figure.append(element('p', 'pref-chart-hint', '点越大，名次越靠前'));
+        return figure;
+    }
+
+    /** 体型并排柱：实色为你的榜单，半透明为全体，正偏离最大的一类挂角标。 */
+    private renderShape(profile: ShapeProfile): HTMLElement {
+        const figure = element('figure', 'pref-chart pref-chart--shape');
+        figure.append(this.createChartHead('体型偏好', `有档案 ${profile.validCount} / ${profile.total} 位`));
+
+        const shapes = CONFIG.preferenceStats.bodyShapes;
+        const maxShare = Math.max(
+            0.01,
+            ...shapes.map(shape => Math.max(profile.shares[shape] ?? 0, profile.baselineShares[shape] ?? 0))
+        );
+
+        const groups = element('div', 'pref-shape-groups');
+        for (const shape of shapes) {
+            const group = element('div', 'pref-shape-group');
+            const bars = element('div', 'pref-shape-bars');
+            bars.append(
+                this.createShapeBar(profile.shares[shape] ?? 0, maxShare, 'is-mine'),
+                this.createShapeBar(profile.baselineShares[shape] ?? 0, maxShare, 'is-all')
+            );
+            // 「最偏」放在对应柱子的正上方；仅该类多出一行，底部对齐不受影响
+            if (profile.mostBiased === shape) group.append(element('span', 'pref-shape-badge', '最偏'));
+            group.append(bars);
+
+            const labelRow = element('div', 'pref-shape-label');
+            labelRow.append(element('span', 'pref-bar-label', shape));
+            group.append(labelRow);
+            groups.append(group);
+        }
+        figure.append(groups);
+        figure.append(element('p', 'pref-chart-hint', '深色为你的榜单，浅色为全体'));
+        return figure;
+    }
+
+    private createShapeBar(share: number, maxShare: number, variant: 'is-mine' | 'is-all'): HTMLElement {
+        const bar = element('div', `pref-shape-bar ${variant}`);
+        bar.style.height = `${Math.max(3, (share / maxShare) * 100)}%`;
+        bar.append(element('span', 'pref-bar-value', `${Math.round(share * 100)}%`));
+        return bar;
     }
 
     /** 枚举可行列数，按宽高比、空位和是否超出首屏评分，取最优。 */
@@ -161,5 +342,7 @@ export class ResultPage {
         grid.style.setProperty('--result-gap', `${gap}px`);
         grid.style.setProperty('--tile-width', `${tileWidth}px`);
         grid.style.width = `${blockWidth}px`;
+        // 统计区块与网格同宽，上方的虚线分界才能和网格对齐
+        this.elements.profile.style.width = `${blockWidth}px`;
     }
 }

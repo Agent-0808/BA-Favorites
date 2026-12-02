@@ -59,6 +59,16 @@ export interface BaItem extends PickerItem {
   /** 角色分类：normal 常规、mob 杂鱼酱、other 机器人 / Boss 等、nameonly 只有名字。 */
   tier: 'normal' | 'mob' | 'other' | 'nameonly';
   hasCostumes: boolean;
+  /** 所属角色 id：同一角色的多个形态共用，用于统计时按角色去重。 */
+  studentId: number;
+  /** 当前模式下的档案：拆皮肤模式为形态级，非拆皮肤模式为角色级；无效时为 null。 */
+  age: number | null;
+  height: number | null;
+  bodyShape: string | null;
+  /** 角色级档案，拆皮肤模式下全部形态都缺该维度时回退使用。 */
+  roleAge: number | null;
+  roleHeight: number | null;
+  roleBodyShape: string | null;
 }
 
 /** 实装范围：不限或只看某个服务器。 */

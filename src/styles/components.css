@@ -606,6 +606,303 @@
     margin: 0 auto;
 }
 
+/* ---------- 结果页：喜好速写 ---------- */
+
+.preference {
+    margin: 36px auto 0;
+    padding-top: 24px;
+    border-top: 2px dashed var(--color-border-strong);
+}
+
+.preference[hidden] {
+    display: none;
+}
+
+/* 标题、统计与图表统一限宽居中，虚线分界仍与网格同宽 */
+.preference-head,
+.preference-stats,
+.preference-charts,
+.preference-note {
+    max-width: 720px;
+    margin-right: auto;
+    margin-left: auto;
+}
+
+.preference-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    align-items: baseline;
+    margin-top: 0;
+    margin-bottom: 16px;
+}
+
+.preference-head .section-title {
+    flex: 1 1 auto;
+    margin-bottom: 0;
+}
+
+.preference-stats {
+    justify-content: center;
+    margin-top: 0;
+    margin-bottom: 20px;
+}
+
+.preference-stats .stat {
+    min-width: 96px;
+}
+
+.preference-stats .stat-value {
+    font-size: 15px;
+}
+
+.preference-charts {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+}
+
+.pref-chart {
+    width: 100%;
+    margin: 0;
+    padding: 14px 16px 10px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+}
+
+.pref-chart-head {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 18px;
+}
+
+.pref-chart-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ba-navy);
+}
+
+.pref-chart-cover {
+    font-size: 11px;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.pref-chart-hint {
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--color-text-subtle);
+    text-align: center;
+}
+
+/* 无坐标轴、无网格，只有一条浅色基线 */
+.pref-bars,
+.pref-shape-groups {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 24px 0 0;
+    border-bottom: 3px solid var(--color-border);
+}
+
+.pref-bars {
+    gap: 8px;
+}
+
+.pref-bar-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 34px;
+}
+
+.pref-bar-track {
+    display: flex;
+    width: 100%;
+    height: 96px;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.pref-bar {
+    position: relative;
+    width: 26px;
+    min-height: 3px;
+    background: var(--ba-accent);
+    border-radius: 4px 4px 0 0;
+}
+
+.pref-bar.is-top {
+    background: var(--ba-highlight);
+}
+
+/* 柱顶深色圆角胶囊数值 */
+.pref-bar-value {
+    position: absolute;
+    top: -25px;
+    left: 50%;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: #fff;
+    white-space: nowrap;
+    background: var(--ba-navy);
+    border-radius: 5px;
+    transform: translateX(-50%);
+}
+
+.pref-bar-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* 身高尺 */
+.pref-ruler {
+    padding: 48px 0 0;
+}
+
+.pref-ruler-track {
+    position: relative;
+    height: 64px;
+    border-bottom: 3px solid var(--color-border);
+}
+
+.pref-dot {
+    position: absolute;
+    width: var(--dot-size, 12px);
+    height: var(--dot-size, 12px);
+    background: var(--ba-accent);
+    border: 2px solid var(--color-surface);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.pref-ruler-mean {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: 2px dashed var(--ba-highlight);
+    transform: translateX(-50%);
+}
+
+/* 全体平均：深蓝虚线 + 深蓝胶囊，与你（黄色）区分 */
+.pref-ruler-mean.is-all {
+    border-left-color: var(--ba-navy);
+}
+
+.pref-ruler-mean.is-all .pref-ruler-mean-label {
+    top: -40px;
+    color: #fff;
+    background: var(--ba-navy);
+}
+
+.pref-ruler-mean-label {
+    position: absolute;
+    top: -22px;
+    left: 50%;
+    padding: 1px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ba-title);
+    white-space: nowrap;
+    background: var(--ba-highlight);
+    border-radius: 999px;
+    transform: translateX(-50%);
+}
+
+.pref-ruler-ticks {
+    position: relative;
+    height: 16px;
+    margin-top: 4px;
+}
+
+.pref-ruler-tick {
+    position: absolute;
+    top: 0;
+    font-size: 11px;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    transform: translateX(-50%);
+}
+
+.pref-ruler-tick:first-child {
+    transform: translateX(0);
+}
+
+.pref-ruler-tick:last-child {
+    transform: translateX(-100%);
+}
+
+/* 体型并排柱 */
+.pref-shape-groups {
+    gap: 50px;
+}
+
+.pref-shape-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.pref-shape-bars {
+    display: flex;
+    height: 96px;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 10px;
+}
+
+.pref-shape-bar {
+    position: relative;
+    width: 24px;
+    min-height: 3px;
+    border-radius: 4px 4px 0 0;
+}
+
+.pref-shape-bar.is-mine {
+    background: var(--ba-accent);
+}
+
+.pref-shape-bar.is-all {
+    background: rgba(18, 135, 255, 0.32);
+}
+
+.pref-shape-label {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    white-space: nowrap;
+}
+
+.pref-shape-badge {
+    /* 与柱子值胶囊留出间距：胶囊浮在柱顶上方 */
+    margin-bottom: 25px;
+    padding: 1px 7px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ba-btn-yellow-text);
+    background: var(--ba-highlight);
+    border-radius: 999px;
+}
+
+.preference-note {
+    margin-top: 14px;
+    font-size: 11px;
+    color: var(--color-text-subtle);
+    text-align: center;
+}
 @media (max-width: 600px) {
     :root {
         --tile-width: 96px;

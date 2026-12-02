@@ -227,7 +227,8 @@ async function boot(): Promise<void> {
                 pickerScreen: byId('pickerScreen'),
                 grid: byId('resultGrid'),
                 count: byId('resultCount'),
-                backBtn: byId<HTMLButtonElement>('backToPickerBtn')
+                backBtn: byId<HTMLButtonElement>('backToPickerBtn'),
+                profile: byId('preferenceProfile')
             }, () => view.update());
 
             view = new PickerView(picker, {
@@ -244,7 +245,7 @@ async function boot(): Promise<void> {
                 progressText: byId('progressText'),
                 nextBatchSize: byId<HTMLSelectElement>('nextBatchSize'),
                 statRemaining: byId('statRemaining')
-            }, resultPage);
+            }, resultPage, () => items.filter(item => matchesBaScope(item, picker.getSettings())));
 
             byId<HTMLButtonElement>('resetBtn').addEventListener('click', () => {
                 if (!confirm('确定要清空所有进度并重新开始吗？')) return;
@@ -289,11 +290,13 @@ async function boot(): Promise<void> {
                 pickerScreen: byId('startScreen'),
                 grid: byId('resultGrid'),
                 count: byId('resultCount'),
-                backBtn: byId<HTMLButtonElement>('backToPickerBtn')
+                backBtn: byId<HTMLButtonElement>('backToPickerBtn'),
+                profile: byId('preferenceProfile')
             }, () => startScreen.show(), '返回设置');
 
             startScreen.hide();
-            preview.open(sample);
+            // 基准与正常路径一致：抽样作为榜单，全量作为 roster
+            preview.open(sample, allItems);
         }
     } catch (err) {
         console.error(err);

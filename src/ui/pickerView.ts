@@ -40,7 +40,9 @@ export class PickerView {
     constructor(
         private readonly picker: Picker<BaItem, BaSettings>,
         private readonly elements: PickerViewElements,
-        private readonly resultPage: ResultPage
+        private readonly resultPage: ResultPage,
+        /** 当前设置下与候选池同源的全体角色，用作结果页统计基准。 */
+        private readonly getRoster: () => BaItem[]
     ) {
         this.initNextBatchOptions();
         this.bindEvents();
@@ -139,7 +141,7 @@ export class PickerView {
         const { pickBtn, passBtn, undoBtn, redoBtn, nextBatchSize, resultBtn } = this.elements;
 
         resultBtn.addEventListener('click', () => {
-            this.resultPage.open(this.picker.getFavorites());
+            this.resultPage.open(this.picker.getFavorites(), this.getRoster());
         });
 
         pickBtn.addEventListener('click', () => {

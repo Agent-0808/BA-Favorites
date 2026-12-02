@@ -74,6 +74,11 @@ function cleanText(value) {
     return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
 
+/** 体型：只接受合法枚举，其余写 null。 */
+function cleanBodyShape(value) {
+    return typeof value === 'string' && DATA_RULES.bodyShapes.includes(value) ? value : null;
+}
+
 function validateCache(raw, file) {
     const data = raw?.data;
     if (!data || typeof data !== 'object') {
@@ -180,6 +185,8 @@ async function main() {
 
     // 按角色归并 cache，用于补充角色级字段
     const groups = new Map();
+    // 每个 cache 文件对应一个页面，按页面 id 记录形态级档案
+    const pageStats = new Map();
     const problems = [];
     for (const file of files) {
         const raw = await readJson(join(cacheDir, file));
@@ -191,6 +198,12 @@ async function main() {
         const key = roleKey(raw.data);
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push({ file, data: raw.data });
+        // 形态自身的档案：哨兵值统一写 null，供拆皮肤模式使用
+        pageStats.set(raw.data.id, {
+            age: cleanRange(raw.data.age, DATA_RULES.ageRange),
+            height: cleanRange(raw.data.height, DATA_RULES.heightRange),
+            body_shape: cleanBodyShape(raw.data.body_shape)
+        });
     }
     if (problems.length > 0) {
         throw new Error(`缓存结构校验失败（${problems.length} 处）：\n${problems.slice(0, 20).join('\n')}`);
@@ -218,13 +231,22 @@ async function main() {
         const bodyShape = cleanText(group ? collectField(group, 'body_shape', student.id) : null);
 
         const { pages, ...rest } = student;
+        const pagesWithStats = pages.map(page => {
+            const stats = pageStats.get(page.page_id);
+            return {
+                ...page,
+                age: stats?.age ?? null,
+                height: stats?.height ?? null,
+                body_shape: stats?.body_shape ?? null
+            };
+        });
         students.push({
             ...rest,
             tier: tierOf(student.id, context),
             age,
             height,
             body_shape: bodyShape,
-            pages
+            pages: pagesWithStats
         });
     }
 
@@ -264,6 +286,10 @@ async function main() {
     ).length;
     const ageCount = students.filter(student => student.age !== null).length;
     const heightCount = students.filter(student => student.height !== null).length;
+    const allPages = students.flatMap(student => student.pages);
+    const pageAgeCount = allPages.filter(page => page.age !== null).length;
+    const pageHeightCount = allPages.filter(page => page.height !== null).length;
+    const pageShapeCount = allPages.filter(page => page.body_shape !== null).length;
 
     console.log(`已生成 public/data/students.json`);
     console.log(`上游 crawler 版本：${crawlerVersion ?? '未知（未能读取 VERSION）'}`);
@@ -273,6 +299,9 @@ async function main() {
         `输出：${students.length} 个角色、${pages} 个页面，其中 mob ${tierCount('mob')} 个、other ${tierCount('other')} 个、nameonly ${tierCount('nameonly')} 个，默认可见 ${visibleCount} 个`
     );
     console.log(`age 有效 ${ageCount} 个，height 有效 ${heightCount} 个`);
+    console.log(
+        `页面级档案（共 ${allPages.length} 页）：age ${pageAgeCount} 个，height ${pageHeightCount} 个，body_shape ${pageShapeCount} 个`
+    );
     if (emptyAvatars.length > 0) {
         console.log(`空头像页面 ${emptyAvatars.length} 个：${emptyAvatars.join(', ')}`);
     }

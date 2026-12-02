@@ -1,3 +1,4 @@
+import { CONFIG } from '../config';
 import type { BaItem, BaSettings } from '../core/types';
 
 /** students.json 中的页面（皮肤/形态）条目。 */
@@ -11,6 +12,10 @@ export interface StudentPage {
   is_install_global: boolean;
   rarity: number;
   limited: boolean;
+  /** 形态自身档案，哨兵值已在构建阶段清洗为 null。 */
+  age?: number | null;
+  height?: number | null;
+  body_shape?: string | null;
 }
 
 /** students.json 中的角色条目。 */
@@ -110,6 +115,16 @@ function mergePageFlags(pages: StudentPage[]): PageFlags {
   return flags;
 }
 
+/** 合法区间内的数值；越界、缺失与 0/1 这类哨兵值统一视为无档案。 */
+function cleanRange(value: number | null | undefined, [min, max]: [number, number]): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : null;
+}
+
+/** 合法体型枚举，其余视为无档案。 */
+function cleanShape(value: string | null | undefined): string | null {
+  return typeof value === 'string' && CONFIG.preferenceStats.bodyShapes.includes(value) ? value : null;
+}
+
 function buildItem(
   student: Student,
   page: StudentPage,
@@ -117,8 +132,24 @@ function buildItem(
   id: string,
   name: string,
   flags: PageFlags,
-  hasCostumes: boolean
+  hasCostumes: boolean,
+  /** true：使用形态级档案；false：使用角色级聚合档案。 */
+  usePageStats: boolean
 ): BaItem {
+  const { ageRange, heightRange } = CONFIG.preferenceStats;
+  const roleAge = cleanRange(student.age, ageRange);
+  const roleHeight = cleanRange(student.height, heightRange);
+  const roleBodyShape = cleanShape(student.body_shape);
+
+  // 形态级只取页面自身数据，缺失时留 null，由统计层向更低名次的形态或角色级回退
+  const stats = usePageStats
+    ? {
+        age: cleanRange(page.age, ageRange),
+        height: cleanRange(page.height, heightRange),
+        bodyShape: cleanShape(page.body_shape)
+      }
+    : { age: roleAge, height: roleHeight, bodyShape: roleBodyShape };
+
   return {
     id,
     name,
@@ -128,7 +159,14 @@ function buildItem(
     ...flags,
     isNpc: Boolean(student.is_npc),
     tier: student.tier ?? 'normal',
-    hasCostumes
+    hasCostumes,
+    studentId: student.id,
+    age: stats.age,
+    height: stats.height,
+    bodyShape: stats.bodyShape,
+    roleAge,
+    roleHeight,
+    roleBodyShape
   };
 }
 
@@ -145,7 +183,7 @@ export function toItems(students: Student[], schools: School[], splitSkins = fal
         // 没有任何头像的页无法在界面中展示。
         if (!page.avatar) continue;
         const name = page.skin ? `${studentName(student)}(${page.skin})` : studentName(student);
-        items.push(buildItem(student, page, schoolNames, `p${page.page_id}`, name, pageFlags(page), Boolean(page.skin)));
+        items.push(buildItem(student, page, schoolNames, `p${page.page_id}`, name, pageFlags(page), Boolean(page.skin), true));
       }
       continue;
     }
@@ -162,7 +200,8 @@ export function toItems(students: Student[], schools: School[], splitSkins = fal
         `s${student.id}`,
         studentName(student),
         mergePageFlags(pages),
-        pages.some(page => Boolean(page.skin))
+        pages.some(page => Boolean(page.skin)),
+        false
       )
     );
   }

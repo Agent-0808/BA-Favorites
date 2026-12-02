@@ -28,6 +28,20 @@ export interface ResultConfig {
   overflowWeight: number;
 }
 
+/** 结果页「喜好速写」的统计口径配置。 */
+export interface PreferenceStatsConfig {
+  /** 名次权重衰减系数，w_r = weightDecay^(r-1)，只作用于加权均值。 */
+  weightDecay: number;
+  /** 合法年龄区间，越界或缺失视为无档案。 */
+  ageRange: [number, number];
+  /** 合法身高区间，单位 cm，越界或缺失视为无档案。 */
+  heightRange: [number, number];
+  /** 体型合法枚举与展示顺序。 */
+  bodyShapes: string[];
+  /** 单个维度展示所需的最小有效样本数，不足时隐藏该维度。 */
+  minValidSamples: number;
+}
+
 export interface AppConfig {
   studentsUrl: string;
   schoolsUrl: string;
@@ -39,6 +53,7 @@ export interface AppConfig {
   batchDivisor: number;
   favorites: FavoritePanelConfig;
   result: ResultConfig;
+  preferenceStats: PreferenceStatsConfig;
   defaultSettings: BaSettings;
 }
 
@@ -63,6 +78,13 @@ export const CONFIG: AppConfig = {
     emptyWeight: 8,
     overflowWeight: 8
   },
+  preferenceStats: {
+    weightDecay: 0.9,
+    ageRange: [10, 30],
+    heightRange: [120, 220],
+    bodyShapes: ['Small', 'Medium', 'Large'],
+    minValidSamples: 5
+  },
   defaultSettings: {
     minBatchSize: 2,
     maxBatchSize: 20,
@@ -70,13 +92,13 @@ export const CONFIG: AppConfig = {
     includeStudents: true,
     includeNpcs: true,
     includeNpcStudents: true,
-    includeMobs: true,
+    includeMobs: false,
     includeOthers: false,
     includeNameOnly: false,
     studentSchools: [],
     npcSchools: [],
     serverScope: 'all',
-    batchSize: 20,
+    batchSize: 18,
     fixedBatchSize: false
   }
 };

@@ -12,7 +12,9 @@ export const DATA_RULES = {
     /** CBT 内测角色。 */
     excludeMainRelations: [81],
     ageRange: [10, 30],
-    heightRange: [120, 220]
+    heightRange: [120, 220],
+    /** 合法体型枚举。 */
+    bodyShapes: ['Small', 'Medium', 'Large']
 };
 
 /** 角色键：skin_list 中最小页面 id，缺失时退回文件自身的 id。 */
