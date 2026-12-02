@@ -674,10 +674,11 @@
 
 .pref-chart-head {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     align-items: baseline;
     justify-content: space-between;
-    margin-bottom: 18px;
+    margin-bottom: 8px;
 }
 
 .pref-chart-title {
@@ -690,6 +691,58 @@
     font-size: 11px;
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
+}
+
+/* 均值图例：数值在标题行，虚线只画在图上 */
+.pref-legend {
+    display: flex;
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    align-items: center;
+}
+
+.pref-legend-item {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    font-size: 11px;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.pref-legend-swatch {
+    width: 0;
+    height: 12px;
+    border-left: 2px dashed var(--ba-highlight);
+}
+
+.pref-legend-item.is-all .pref-legend-swatch {
+    border-left-color: var(--ba-navy);
+}
+
+/* 身高图的手动显示方式切换 */
+.pref-mode-toggle {
+    display: flex;
+    flex: 0 0 100%;
+    gap: 6px;
+    justify-content: flex-start;
+}
+
+.pref-mode-btn {
+    padding: 1px 8px;
+    font-size: 11px;
+    color: var(--color-text-muted);
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.pref-mode-btn.is-active {
+    color: var(--ba-title);
+    background: var(--ba-highlight);
+    border-color: var(--ba-highlight);
 }
 
 .pref-chart-hint {
@@ -767,13 +820,40 @@
 
 /* 身高尺 */
 .pref-ruler {
-    padding: 48px 0 0;
+    padding: 0;
 }
 
 .pref-ruler-track {
     position: relative;
-    height: 64px;
+    height: 120px;
     border-bottom: 3px solid var(--color-border);
+}
+
+/* 大样本时的身高分布：分箱柱形 + 密度曲线 */
+.pref-density {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.pref-density-area {
+    fill: var(--ba-accent);
+    opacity: 0.1;
+}
+
+.pref-density-bars {
+    fill: var(--ba-accent);
+    opacity: 0.24;
+}
+
+.pref-density-line {
+    fill: none;
+    stroke: var(--ba-accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
 }
 
 .pref-dot {
@@ -795,29 +875,9 @@
     transform: translateX(-50%);
 }
 
-/* 全体平均：深蓝虚线 + 深蓝胶囊，与你（黄色）区分 */
+/* 全体平均：深蓝虚线，与你（黄色）区分 */
 .pref-ruler-mean.is-all {
     border-left-color: var(--ba-navy);
-}
-
-.pref-ruler-mean.is-all .pref-ruler-mean-label {
-    top: -40px;
-    color: #fff;
-    background: var(--ba-navy);
-}
-
-.pref-ruler-mean-label {
-    position: absolute;
-    top: -22px;
-    left: 50%;
-    padding: 1px 6px;
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--ba-title);
-    white-space: nowrap;
-    background: var(--ba-highlight);
-    border-radius: 999px;
-    transform: translateX(-50%);
 }
 
 .pref-ruler-ticks {
@@ -833,14 +893,6 @@
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
     transform: translateX(-50%);
-}
-
-.pref-ruler-tick:first-child {
-    transform: translateX(0);
-}
-
-.pref-ruler-tick:last-child {
-    transform: translateX(-100%);
 }
 
 /* 体型并排柱 */

@@ -40,6 +40,10 @@ export interface PreferenceStatsConfig {
   bodyShapes: string[];
   /** 单个维度展示所需的最小有效样本数，不足时隐藏该维度。 */
   minValidSamples: number;
+  /** 身高有效样本达到该数量后改用密度曲线，否则用点阵。 */
+  heightCurveMinSamples: number;
+  /** 身高密度曲线对 5cm 分箱计数做高斯平滑的带宽，单位 cm；越小越贴合柱形。 */
+  heightCurveBandwidth: number;
 }
 
 export interface AppConfig {
@@ -83,7 +87,9 @@ export const CONFIG: AppConfig = {
     ageRange: [10, 30],
     heightRange: [120, 220],
     bodyShapes: ['Small', 'Medium', 'Large'],
-    minValidSamples: 5
+    minValidSamples: 5,
+    heightCurveMinSamples: 20,
+    heightCurveBandwidth: 3
   },
   defaultSettings: {
     minBatchSize: 2,
