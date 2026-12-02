@@ -130,7 +130,10 @@ export class ResultPage {
         if (!hasAny) return;
 
         const head = element('div', 'preference-head');
-        head.append(element('h2', 'section-title', '我的偏好'));
+        head.dataset.tip = '按名次加权，无档案的角色不计入';
+        const title = element('h2', 'section-title', '我的偏好');
+        title.append(this.createPreferenceTip());
+        head.append(title);
         root.append(head);
 
         const cards = element('div', 'stats preference-stats');
@@ -144,8 +147,13 @@ export class ResultPage {
         if (profile.height) charts.append(this.renderHeight(profile.height));
         if (profile.bodyShape) charts.append(this.renderShape(profile.bodyShape));
         root.append(charts);
+    }
 
-        root.append(element('p', 'preference-note', '按名次加权 · 无档案的角色不计入'));
+    /** 「我的偏好」标题旁的圆圈问号图标，悬停/聚焦时在标题上方显示统计口径。 */
+    private createPreferenceTip(): HTMLElement {
+        const tip = element('span', 'pref-tip');
+        tip.tabIndex = 0;
+        return tip;
     }
 
     private createStatCard(label: string, value: string): HTMLElement {
@@ -160,16 +168,25 @@ export class ResultPage {
         return head;
     }
 
+    /** 通用图例项：色标 + 文字。 */
+    private createLegendItem(variant: 'mine' | 'all', text: string): HTMLElement {
+        const node = element('span', `pref-legend-item${variant === 'all' ? ' is-all' : ''}`);
+        node.append(element('i', 'pref-legend-swatch'), element('span', '', text));
+        return node;
+    }
+
     /** 身高均值图例：数值放在标题行，避免胶囊遮挡图形。 */
     private createHeightLegend(profile: NumericProfile): HTMLElement {
         const legend = element('div', 'pref-legend');
-        const item = (variant: 'mine' | 'all', text: string): HTMLElement => {
-            const node = element('span', `pref-legend-item${variant === 'all' ? ' is-all' : ''}`);
-            node.append(element('i', 'pref-legend-swatch'), element('span', '', text));
-            return node;
-        };
-        legend.append(item('mine', `平均 ${Math.round(profile.mean)} cm`));
-        if (profile.baselineCount > 0) legend.append(item('all', `全体 ${Math.round(profile.baselineMean)} cm`));
+        legend.append(this.createLegendItem('mine', `我的 ${Math.round(profile.mean)} cm`));
+        if (profile.baselineCount > 0) legend.append(this.createLegendItem('all', `全体 ${Math.round(profile.baselineMean)} cm`));
+        return legend;
+    }
+
+    /** 体型图例：实色块对应柱子填充。 */
+    private createShapeLegend(): HTMLElement {
+        const legend = element('div', 'pref-legend');
+        legend.append(this.createLegendItem('mine', '我的'), this.createLegendItem('all', '全体'));
         return legend;
     }
 
@@ -301,11 +318,6 @@ export class ResultPage {
         }
         ruler.append(ticks);
         figure.append(ruler);
-        figure.append(element(
-            'p',
-            'pref-chart-hint',
-            useCurve ? '柱高为每 5cm 人数，曲线为分布密度' : '点越大名次越靠前，同身高向上堆叠'
-        ));
         return figure;
     }
 
@@ -387,7 +399,9 @@ export class ResultPage {
     /** 体型并排柱：实色为你的榜单，半透明为全体，正偏离最大的一类挂角标。 */
     private renderShape(profile: ShapeProfile): HTMLElement {
         const figure = element('figure', 'pref-chart pref-chart--shape');
-        figure.append(this.createChartHead('体型偏好', `有档案 ${profile.validCount} / ${profile.total} 位`));
+        const head = this.createChartHead('体型偏好', `有档案 ${profile.validCount} / ${profile.total} 位`);
+        head.append(this.createShapeLegend());
+        figure.append(head);
 
         const shapes = CONFIG.preferenceStats.bodyShapes;
         const maxShare = Math.max(
@@ -413,7 +427,6 @@ export class ResultPage {
             groups.append(group);
         }
         figure.append(groups);
-        figure.append(element('p', 'pref-chart-hint', '深色为你的榜单，浅色为全体'));
         return figure;
     }
 

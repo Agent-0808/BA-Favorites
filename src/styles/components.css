@@ -618,22 +618,72 @@
     display: none;
 }
 
-/* 统计、图表与脚注统一限宽居中；标题长条单独占满整行并左对齐 */
+/* 统计与图表统一限宽居中；标题长条单独占满整行并左对齐 */
 .preference-stats,
-.preference-charts,
-.preference-note {
+.preference-charts {
     max-width: 720px;
     margin-right: auto;
     margin-left: auto;
 }
 
 .preference-head {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     gap: 6px 12px;
     align-items: baseline;
     margin-top: 0;
     margin-bottom: 16px;
+}
+
+/* 「我的偏好」统计口径 tooltip：圆圈问号图标紧跟标题文字，悬停/聚焦显示 */
+
+/* 图标为行内元素，放在标题文字后面；色带的 clip-path 不会裁到带内区域 */
+.pref-tip {
+    display: inline-flex;
+    width: 14px;
+    height: 14px;
+    align-items: center;
+    justify-content: center;
+    margin-left: 7px;
+    font-style: normal;
+    color: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 50%;
+    vertical-align: 2px;
+    cursor: help;
+}
+
+.pref-tip::before {
+    content: "?";
+    font-size: 9px;
+    font-weight: 600;
+    line-height: 1;
+}
+
+/* 气泡挂在 head 上绘制：section-title 的 clip-path 会裁掉其子树在带外的绘制 */
+.preference-head::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 14px;
+    bottom: calc(100% + 8px);
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 400;
+    white-space: nowrap;
+    color: var(--color-surface);
+    background: var(--ba-navy);
+    border-radius: var(--radius-sm);
+    opacity: 0;
+    transform: translateY(4px);
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.preference-head:has(.pref-tip:hover)::after,
+.preference-head:has(.pref-tip:focus-visible)::after {
+    opacity: 1;
+    transform: translateY(0);
 }
 
 .preference-head .section-title {
@@ -721,6 +771,19 @@
     border-left-color: var(--ba-navy);
 }
 
+/* 体型图例：实色块对应柱子填充 */
+.pref-chart--shape .pref-legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-left: none;
+    border-radius: 2px;
+    background: var(--ba-accent);
+}
+
+.pref-chart--shape .pref-legend-item.is-all .pref-legend-swatch {
+    background: rgba(18, 135, 255, 0.32);
+}
+
 /* 身高图的手动显示方式切换 */
 .pref-mode-toggle {
     display: flex;
@@ -743,13 +806,6 @@
     color: var(--ba-title);
     background: var(--ba-highlight);
     border-color: var(--ba-highlight);
-}
-
-.pref-chart-hint {
-    margin-top: 8px;
-    font-size: 11px;
-    color: var(--color-text-subtle);
-    text-align: center;
 }
 
 /* 无坐标轴、无网格，只有一条浅色基线 */
@@ -948,12 +1004,6 @@
     border-radius: 999px;
 }
 
-.preference-note {
-    margin-top: 14px;
-    font-size: 11px;
-    color: var(--color-text-subtle);
-    text-align: center;
-}
 @media (max-width: 600px) {
     :root {
         --tile-width: 96px;
