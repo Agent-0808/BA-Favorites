@@ -342,7 +342,5 @@ export class ResultPage {
         grid.style.setProperty('--result-gap', `${gap}px`);
         grid.style.setProperty('--tile-width', `${tileWidth}px`);
         grid.style.width = `${blockWidth}px`;
-        // 统计区块与网格同宽，上方的虚线分界才能和网格对齐
-        this.elements.profile.style.width = `${blockWidth}px`;
     }
 }

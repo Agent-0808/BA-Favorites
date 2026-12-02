@@ -618,8 +618,7 @@
     display: none;
 }
 
-/* 标题、统计与图表统一限宽居中，虚线分界仍与网格同宽 */
-.preference-head,
+/* 统计、图表与脚注统一限宽居中；标题长条单独占满整行并左对齐 */
 .preference-stats,
 .preference-charts,
 .preference-note {
