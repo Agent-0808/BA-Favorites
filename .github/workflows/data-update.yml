@@ -1,0 +1,72 @@
+name: 更新数据
+
+# 手动触发：从上游拉取快照并重建数据，有变更时推送到 data 分支
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Node 环境
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      # 恢复 data 分支旧版本仅作 data:build --diff 的报告基线，随后会被重建结果覆盖，
+      # 不参与生成，被上游删除的数据不会因此复活
+      - name: 恢复 data 分支旧数据
+        run: |
+          if git fetch origin data; then
+            git checkout origin/data -- public/data/students.json public/data/schools.json
+          else
+            echo "data 分支不存在，将首次生成"
+          fi
+
+      - name: 拉取上游并重建数据
+        run: |
+          npm run update-data
+          npm run data:build -- --diff
+
+      # data 分支提交从上次快照延续（与上游一致），由 peaceiris/actions-gh-pages 完成：
+      # 分支不存在时自动创建、无变化时自动跳过提交。
+      # 构建输入始终只来自上游，不从 data 分支回填任何文件，
+      # 被上游删除的数据不会复现
+      - name: 组装 data 分支内容
+        run: |
+          mkdir -p deployment/public/data
+          cp public/data/students.json public/data/schools.json deployment/public/data/
+          # README 与许可文件以 master 的 docs/ 为唯一来源，随每次快照同步
+          cp docs/readme-data-branch.md deployment/README.md
+          cp docs/LICENSE-DATA deployment/LICENSE-DATA
+
+          # TODO: 未来从私有仓库拉取格式化后的统计 CSV，复制到 deployment/ 一并纳入快照
+          #       （需要 fine-grained PAT secret，仅授私有仓库 contents: read）
+          
+          echo "以下文件将被推送到 data 分支："
+          find deployment -type f | sort
+
+      - name: 推送 data 分支
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./deployment
+          publish_branch: data
+          user_name: 'github-actions[bot]'
+          user_email: '41898282+github-actions[bot]@users.noreply.github.com'
+          commit_message: '数据更新 ${{ github.run_id }}'
+          keep_files: false

@@ -5,6 +5,10 @@ on:
     branches:
       - master
   workflow_dispatch:
+  # 数据更新工作流推送 data 分支后自动重新部署
+  workflow_run:
+    workflows: [更新数据]
+    types: [completed]
 
 permissions:
   contents: read
@@ -24,6 +28,12 @@ jobs:
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
+
+      # 数据不在 master 上，构建前从 data 分支取生成物
+      - name: 从 data 分支拉取数据
+        run: |
+          git fetch origin data
+          git checkout origin/data -- public/data/students.json public/data/schools.json
 
       - name: 设置 Node 环境
         uses: actions/setup-node@v4

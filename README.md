@@ -27,21 +27,24 @@ npm run preview   # 预览生产构建
 
 ## 部署
 
-仓库包含 `.github/workflows/pages.yml`，推送到 `master` 或手动触发 workflow 时会自动构建并发布到 GitHub Pages。
-
-首次部署前，需要在仓库的 **Settings → Pages → Build and deployment** 中将 **Source** 设为 **GitHub Actions**。
+仓库包含 `.github/workflows/pages.yml`，推送到 `master`、手动触发 workflow 或「更新数据」工作流推送 data 分支后，会自动构建并发布到 GitHub Pages。
 
 站点地址：<https://agent-0808.github.io/favorite-picker/>
 
 ## 数据
 
-角色数据位于 `public/data/`，构建时会原样复制到 `dist/data/`：
+项目的数据存放在 [data 分支](https://github.com/Agent-0808/BA-Favorites/tree/data)：
 
-- `students.json`：角色与皮肤页数据，以上游成品为基底补充字段后入库
-- `schools.json`：学校名称与徽标
+- `students.json`：角色与皮肤页数据，以上游成品为基底补充字段后生成（不入库）
+- `schools.json`：学校名称与徽标（不入库）
 - `curation.json`：人工维护的角色名单（排除项、杂鱼酱与其他角色），入库
 
-数据流程分两步，上游快照只保存本地、不入库：
+数据更新与构建分离为两个工作流：
+
+- **更新数据**（手动触发）：构建输入始终来自上游；快照有变化时延续上次提交推送到 data 分支，data 分支的 README 与许可文件以 master 的 `docs/` 为来源同步
+- **部署 GitHub Pages**：构建前从 data 分支拉取生成物到 `public/data/`，推送到 `master`、手动触发或数据更新推送后自动构建部署
+
+本地开发时数据只保存在本地、不入库（`public/data/.gitignore`），上游快照也只保存本地：
 
 ```bash
 npm run update-data              # 下载 cache.zip 解压到 cache/，并同步上游 students.json 与 schools.json
@@ -57,7 +60,7 @@ npm run data:view                # 生成分类预览页 dist/data-view.html
 NPC 在 `students.json` 中通过 `tier` 细分：
 
 - `normal`：学生与常规 NPC，默认参与排序；常规 NPC学生可用 `BaSettings.includeNpcStudents` 单独关闭
-- `mob`：杂鱼酱（无名路人学生），由 `BaSettings.includeMobs` 控制，默认开启
+- `mob`：杂鱼酱（无名路人学生），由 `BaSettings.includeMobs` 控制，默认关闭
 - `other`：机器人、Boss 等，由 `BaSettings.includeOthers` 控制，默认隐藏
 - `nameonly`：仅出现名字、尚未登场的角色，由 `BaSettings.includeNameOnly` 控制，默认隐藏
 
@@ -91,9 +94,9 @@ src/
     schoolColors.ts    学校标签配色
   styles/              设计变量与组件样式
 public/
-  data/                外置角色数据（构建时复制到 dist/data）
-    students.json      由上游基底 + cache 生成
-    schools.json       学校名称与徽标
+  data/                构建时由 data 分支填充，本地由 update-data 生成、不入库
+    students.json      由上游基底 + cache 生成，发布到 data 分支
+    schools.json       学校名称与徽标，发布到 data 分支
     curation.json      人工维护的角色名单
     cache/             上游快照，本地保存、不入库
 scripts/
