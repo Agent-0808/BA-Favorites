@@ -21,8 +21,8 @@ export interface StudentPage {
 /** students.json 中的角色条目。 */
 export interface Student {
   id: number;
-  family_name: string;
-  given_name: string;
+  family_name?: string;
+  given_name?: string;
   family_name_cn?: string;
   given_name_cn?: string;
   school_id: number;
@@ -32,6 +32,8 @@ export interface Student {
   age?: number | null;
   height?: number | null;
   body_shape?: string | null;
+  /** 本虚拟角色取代的旧角色 id（页面已全部移入本角色），用于旧存档迁移。 */
+  replaces?: number[];
   pages: StudentPage[];
 }
 
@@ -70,10 +72,33 @@ function absoluteUrl(url: string | undefined): string {
   return url.startsWith('//') ? `https:${url}` : url;
 }
 
-/** 显示名称默认使用 kivo 源数据（family_name / given_name）。 */
-function studentName(student: Student): string {
-  const name = `${student.family_name ?? ''}${student.given_name ?? ''}`;
-  return name || `角色 ${student.id}`;
+/** 姓名与皮肤名使用的语言字段；接入 i18n 后在这里切换。 */
+const NAME_FIELDS = {
+  family: 'family_name',
+  given: 'given_name',
+  skin: 'skin'
+} as const;
+
+/** 解析后的展示名：姓名保持拆分，皮肤名单独保留，便于后续隐藏姓氏或 i18n 重排。 */
+interface ItemName {
+  name: string;
+  familyName: string;
+  givenName: string;
+  skinLabel: string;
+}
+
+/** 组合 item 的展示名；姓名与皮肤名都保持可拆分。 */
+function resolveItemName(student: Student, page: StudentPage): ItemName {
+  const familyName = student[NAME_FIELDS.family] ?? '';
+  const givenName = student[NAME_FIELDS.given] ?? '';
+  const skinLabel = page[NAME_FIELDS.skin] ?? '';
+  const person = `${familyName}${givenName}` || `角色 ${student.id}`;
+  return {
+    familyName,
+    givenName,
+    skinLabel,
+    name: skinLabel ? `${person}(${skinLabel})` : person
+  };
 }
 
 /** 取基础形态页（skin 为空且有头像）；否则退化为第一个有头像的页。 */
@@ -130,7 +155,7 @@ function buildItem(
   page: StudentPage,
   schoolNames: Map<number, string>,
   id: string,
-  name: string,
+  names: ItemName,
   flags: PageFlags,
   hasCostumes: boolean,
   /** true：使用形态级档案；false：使用角色级聚合档案。 */
@@ -141,7 +166,7 @@ function buildItem(
   const roleHeight = cleanRange(student.height, heightRange);
   const roleBodyShape = cleanShape(student.body_shape);
 
-  // 形态级只取页面自身数据，缺失时留 null，由统计层向更低名次的形态或角色级回退
+  // 形态级只取页面自身数据，缺失时留 null，不向角色级借用
   const stats = usePageStats
     ? {
         age: cleanRange(page.age, ageRange),
@@ -152,7 +177,10 @@ function buildItem(
 
   return {
     id,
-    name,
+    name: names.name,
+    familyName: names.familyName,
+    givenName: names.givenName,
+    skinLabel: names.skinLabel,
     image: absoluteUrl(page.avatar),
     schoolId: student.school_id,
     schoolName: schoolNames.get(student.school_id) ?? `学校 ${student.school_id}`,
@@ -163,10 +191,7 @@ function buildItem(
     studentId: student.id,
     age: stats.age,
     height: stats.height,
-    bodyShape: stats.bodyShape,
-    roleAge,
-    roleHeight,
-    roleBodyShape
+    bodyShape: stats.bodyShape
   };
 }
 
@@ -182,8 +207,8 @@ export function toItems(students: Student[], schools: School[], splitSkins = fal
       for (const page of pages) {
         // 没有任何头像的页无法在界面中展示。
         if (!page.avatar) continue;
-        const name = page.skin ? `${studentName(student)}(${page.skin})` : studentName(student);
-        items.push(buildItem(student, page, schoolNames, `p${page.page_id}`, name, pageFlags(page), Boolean(page.skin), true));
+        const names = resolveItemName(student, page);
+        items.push(buildItem(student, page, schoolNames, `p${page.page_id}`, names, pageFlags(page), Boolean(page.skin), true));
       }
       continue;
     }
@@ -192,13 +217,14 @@ export function toItems(students: Student[], schools: School[], splitSkins = fal
     // 没有任何头像的条目无法在界面中展示。
     if (!base) continue;
 
+    const names = resolveItemName(student, base);
     items.push(
       buildItem(
         student,
         base,
         schoolNames,
         `s${student.id}`,
-        studentName(student),
+        names,
         mergePageFlags(pages),
         pages.some(page => Boolean(page.skin)),
         false

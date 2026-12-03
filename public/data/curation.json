@@ -1,5 +1,15 @@
 {
   "exclude": [],
+  "formGroups": [
+    {
+      "sourceId": 90,
+      "nameFrom": 90,
+      "pageIds": [109, 606],
+      "pageSkins": {
+        "606": { "parts": [109, 606] }
+      }
+    }
+  ],
   "nameonly": [304, 374, 589, 596, 607, 635],
   "mob": [
     12,

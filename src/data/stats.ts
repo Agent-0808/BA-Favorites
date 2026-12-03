@@ -80,7 +80,7 @@ function dedupeByStudent(favorites: BaItem[]): DedupedStudent[] {
     return [...groups.values()];
 }
 
-/** 取该角色名次最高且该维度合法的形态值；全部形态都缺时回退角色级。 */
+/** 取该角色名次最高且该维度合法的形态值；全部形态都缺时视为无档案。 */
 function pickNumeric(
     student: DedupedStudent,
     field: 'age' | 'height',
@@ -90,21 +90,13 @@ function pickNumeric(
         const value = item[field];
         if (isValidNumber(value, range)) return value;
     }
-    const roleField = field === 'age' ? 'roleAge' : 'roleHeight';
-    for (const item of student.items) {
-        const value = item[roleField];
-        if (isValidNumber(value, range)) return value;
-    }
     return null;
 }
 
-/** 体型同理：按名次找合法形态，最后回退角色级。 */
+/** 体型同理：按名次找合法形态，缺失时视为无档案。 */
 function pickShape(student: DedupedStudent, shapes: string[]): string | null {
     for (const item of student.items) {
         if (item.bodyShape && shapes.includes(item.bodyShape)) return item.bodyShape;
-    }
-    for (const item of student.items) {
-        if (item.roleBodyShape && shapes.includes(item.roleBodyShape)) return item.roleBodyShape;
     }
     return null;
 }

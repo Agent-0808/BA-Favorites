@@ -14,7 +14,9 @@ export const DATA_RULES = {
     ageRange: [10, 30],
     heightRange: [120, 220],
     /** 合法体型枚举。 */
-    bodyShapes: ['Small', 'Medium', 'Large']
+    bodyShapes: ['Small', 'Medium', 'Large'],
+    /** 皮肤名分段拼接符 如 瞬(幼女,泳装) */
+    skinPartSeparator: ','
 };
 
 /** 角色键：skin_list 中最小页面 id，缺失时退回文件自身的 id。 */

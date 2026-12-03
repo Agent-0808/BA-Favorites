@@ -65,6 +65,183 @@ function collectField(files, field, roleId) {
     return value;
 }
 
+/** 取页面数组中第一个非空的字段值；页面需已按 page_id 升序。 */
+function firstPageField(pages, field) {
+    for (const page of pages) {
+        const value = page[field];
+        if (value !== undefined && value !== null && value !== '') return value;
+    }
+    return null;
+}
+
+/** 角色姓名与皮肤名的语言字段。 */
+const NAME_FIELDS = [
+    'family_name',
+    'given_name',
+    'family_name_jp',
+    'given_name_jp',
+    'family_name_kr',
+    'given_name_kr',
+    'family_name_en',
+    'given_name_en',
+    'family_name_tw',
+    'given_name_tw',
+    'family_name_cn',
+    'given_name_cn'
+];
+const SKIN_FIELDS = ['skin', 'skin_jp', 'skin_kr', 'skin_en', 'skin_tw', 'skin_cn'];
+
+/** 把页面配置的皮肤名分段拼成各语言字段，引用值取自分段页面的原始数据。 */
+function materializeSkin(page, parts, originalSkins) {
+    for (const field of SKIN_FIELDS) {
+        const values = parts
+            .map(pageId => originalSkins.get(pageId)?.[field])
+            .filter(value => typeof value === 'string' && value !== '');
+        if (values.length > 0) page[field] = values.join(DATA_RULES.skinPartSeparator);
+    }
+}
+
+/**
+ * 按 curation 的 formGroups 重组角色：把指定页面从原角色移出并组成虚拟角色。
+ * 用于上游按页面拆分、但游戏内应视为同一角色（或反之）的形态。
+ * 被移走页面的原角色若不再有页面则丢弃。
+ */
+function applyFormGroups(students, formGroups) {
+    if (!Array.isArray(formGroups) || formGroups.length === 0) return students;
+
+    const byId = new Map(students.map(student => [student.id, student]));
+    const pageOwners = new Map();
+    // 皮肤名分段会改写页面字段，先记录各页面的原始皮肤名
+    const originalSkins = new Map();
+    for (const student of students) {
+        for (const page of student.pages) {
+            pageOwners.set(page.page_id, student);
+            originalSkins.set(
+                page.page_id,
+                Object.fromEntries(SKIN_FIELDS.map(field => [field, page[field]]))
+            );
+        }
+    }
+
+    const usedPageIds = new Set();
+    const groupIds = new Set();
+    const touchedHosts = new Set();
+    const virtualStudents = [];
+    // 每个虚拟角色收走了哪些角色的页面，用于推断被完全移空的旧角色
+    const virtualDonors = new Map();
+
+    for (const group of formGroups) {
+        const host = byId.get(group?.sourceId);
+        if (!host) throw new Error(`formGroups：来源角色 ${group?.sourceId} 不存在`);
+        if (!Array.isArray(group?.pageIds) || group.pageIds.length === 0) {
+            throw new Error('formGroups：存在未指定 pageIds 的分组');
+        }
+
+        // id 可省略：默认取组内最小 page_id，与上游 roleKey 的口径一致
+        const groupId = group.id ?? Math.min(...group.pageIds);
+        if (typeof groupId !== 'number' || !Number.isFinite(groupId) || groupIds.has(groupId)) {
+            throw new Error(`formGroups：id ${groupId} 无效或重复`);
+        }
+        groupIds.add(groupId);
+
+        // 姓名来源角色：把全部语言姓名字段复制到虚拟角色上
+        const nameFromId = group.nameFrom ?? group.sourceId;
+        const nameSource = byId.get(nameFromId);
+        if (!nameSource) {
+            throw new Error(`formGroups：${groupId} 的 nameFrom ${nameFromId} 不存在`);
+        }
+
+        // 皮肤名来源：按顺序取各页面的原始皮肤名，拼成各语言字段
+        const pageSkins = group.pageSkins ?? {};
+        for (const [key, config] of Object.entries(pageSkins)) {
+            if (!group.pageIds.includes(Number(key))) {
+                throw new Error(`formGroups：${groupId} 的 pageSkins 指向组外页面 ${key}`);
+            }
+            if (!Array.isArray(config?.parts) || config.parts.length === 0) {
+                throw new Error(`formGroups：${groupId} 的页面 ${key} 未提供 parts`);
+            }
+            for (const partId of config.parts) {
+                if (typeof partId !== 'number' || !pageOwners.has(partId)) {
+                    throw new Error(`formGroups：${groupId} 的页面 ${key} 引用了不存在的皮肤来源 ${partId}`);
+                }
+            }
+        }
+
+        const donors = new Set();
+        const pages = [];
+        for (const pageId of group.pageIds) {
+            if (usedPageIds.has(pageId)) {
+                throw new Error(`formGroups：页面 ${pageId} 被多个分组重复使用`);
+            }
+            const owner = pageOwners.get(pageId);
+            if (!owner) throw new Error(`formGroups：页面 ${pageId} 不存在`);
+            const index = owner.pages.findIndex(page => page.page_id === pageId);
+            if (index === -1) throw new Error(`formGroups：页面 ${pageId} 不在角色 ${owner.id} 中`);
+            pages.push(owner.pages.splice(index, 1)[0]);
+            usedPageIds.add(pageId);
+            touchedHosts.add(owner);
+            donors.add(owner.id);
+        }
+        // 页面按 page_id 升序，保证基准形态与角色级档案取值的稳定性
+        pages.sort((a, b) => a.page_id - b.page_id);
+        for (const page of pages) {
+            const config = pageSkins[String(page.page_id)];
+            if (config) materializeSkin(page, config.parts, originalSkins);
+        }
+
+        // 字段顺序与普通角色保持一致：id、姓名、学校/NPC/分类、档案，最后是页面
+        const virtualStudent = { id: groupId };
+        // 姓名保持 family/given 拆分，并复制全部语言字段
+        for (const field of NAME_FIELDS) {
+            if (nameSource[field] !== undefined) virtualStudent[field] = nameSource[field];
+        }
+        Object.assign(virtualStudent, {
+            school_id: host.school_id,
+            is_npc: host.is_npc,
+            tier: host.tier,
+            age: firstPageField(pages, 'age'),
+            height: firstPageField(pages, 'height'),
+            body_shape: firstPageField(pages, 'body_shape'),
+            // 旧角色 id：被完全移空时由本虚拟角色接管其非拆皮肤卡片，供旧存档迁移
+            replaces: [],
+            pages
+        });
+        virtualDonors.set(groupId, donors);
+        virtualStudents.push(virtualStudent);
+    }
+
+    // 被完全移空的旧角色，其非拆皮肤卡片改由对应的虚拟角色接管
+    for (const host of touchedHosts) {
+        if (host.pages.length > 0) continue;
+        const recipients = virtualStudents.filter(student => virtualDonors.get(student.id)?.has(host.id));
+        if (recipients.length === 1) {
+            recipients[0].replaces.push(host.id);
+        } else if (recipients.length > 1) {
+            warn(`formGroups：角色 ${host.id} 的页面被拆到多个虚拟角色，跳过旧卡片映射`);
+        }
+    }
+    for (const virtualStudent of virtualStudents) {
+        if (virtualStudent.replaces.length === 0) delete virtualStudent.replaces;
+    }
+
+    // 页面被移走的角色，按剩余页面重算角色级档案
+    for (const host of touchedHosts) {
+        host.age = firstPageField(host.pages, 'age');
+        host.height = firstPageField(host.pages, 'height');
+        host.body_shape = firstPageField(host.pages, 'body_shape');
+    }
+
+    const survivors = students.filter(student => student.pages.length > 0);
+    const survivorIds = new Set(survivors.map(student => student.id));
+    for (const virtualStudent of virtualStudents) {
+        // 自动 id 可能恰好是某个仍有页面存活的原角色 id
+        if (survivorIds.has(virtualStudent.id)) {
+            throw new Error(`formGroups：id ${virtualStudent.id} 与仍存在的角色冲突，请显式指定 id`);
+        }
+    }
+    return [...survivors, ...virtualStudents];
+}
+
 /** 数值字段：越界或缺失视为无效，统一写 null（不要 0 / 1 这类哨兵值）。 */
 function cleanRange(value, [min, max]) {
     return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : null;
@@ -122,7 +299,9 @@ function formatMarkdownDiff(previous, next) {
         id => prevById.has(id) && JSON.stringify(prevById.get(id)) !== JSON.stringify(nextById.get(id))
     );
 
-    const name = (student) => `${student.family_name ?? ''}${student.given_name ?? ''}`;
+    const name = (student) =>
+        `${student.family_name ?? ''}${student.given_name ?? ''}` ||
+        (student.name_from ? `（名称来自 ${student.name_from}）` : '');
     const lines = ['# students.json 变更', ''];
     lines.push(added.length ? `## 新增（${added.length}）` : '## 新增（0）');
     for (const id of added) lines.push(`- ➕ ${id} ${name(nextById.get(id))}`);
@@ -156,6 +335,10 @@ async function main() {
     }
 
     const curation = await readJson(curationFile);
+    if (curation.formGroups !== undefined && !Array.isArray(curation.formGroups)) {
+        throw new Error('curation.json 的 formGroups 必须是数组');
+    }
+    const formGroups = curation.formGroups ?? [];
     const excludeIds = new Set(curation.exclude ?? []);
     const buckets = [
         ['mob', new Set(curation.mob ?? [])],
@@ -212,7 +395,7 @@ async function main() {
     for (const group of groups.values()) group.sort((a, b) => a.data.id - b.data.id);
 
     const excluded = { rule: 0, curation: 0 };
-    const students = [];
+    let students = [];
 
     for (const student of base) {
         const group = groups.get(student.id);
@@ -249,6 +432,8 @@ async function main() {
             pages: pagesWithStats
         });
     }
+
+    students = applyFormGroups(students, formGroups);
 
     // 基底与 cache 的角色差异：基底滞后时提示，但不擅自补角色
     const ruleFilteredCacheIds = [...groups.entries()]
@@ -298,6 +483,10 @@ async function main() {
     console.log(
         `输出：${students.length} 个角色、${pages} 个页面，其中 mob ${tierCount('mob')} 个、other ${tierCount('other')} 个、nameonly ${tierCount('nameonly')} 个，默认可见 ${visibleCount} 个`
     );
+    if (formGroups.length > 0) {
+        const ids = formGroups.map(group => group.id ?? Math.min(...group.pageIds));
+        console.log(`formGroups：生成 ${formGroups.length} 个虚拟角色（${ids.join(', ')}）`);
+    }
     console.log(`age 有效 ${ageCount} 个，height 有效 ${heightCount} 个`);
     console.log(
         `页面级档案（共 ${allPages.length} 页）：age ${pageAgeCount} 个，height ${pageHeightCount} 个，body_shape ${pageShapeCount} 个`
