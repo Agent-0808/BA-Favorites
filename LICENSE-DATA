@@ -1,0 +1,19 @@
+# 数据授权说明（LICENSE-DATA）
+
+本分支的数据为构建产物，授权范围如下：
+
+## 数据来源
+
+- `public/data/students.json`、`public/data/schools.json` 由本项目脚本
+  （[BA-Favorites](https://github.com/Agent-0808/BA-Favorites) 的 `scripts/`）生成，
+  上游基底来自 [BA-characters-internal-id](https://github.com/Agent-0808/BA-characters-internal-id)。
+- 其中角色名、头像链接等内容源自 [基沃托斯古书馆（kivo.wiki）](https://kivo.wiki) 的数据。
+
+## 许可
+
+- 源自 kivo.wiki 的数据内容遵循 **CC BY-SA 4.0**
+  （[许可全文](https://creativecommons.org/licenses/by-sa/4.0/)）。
+- 再分发须遵循 CC BY-SA 4.0：保留署名并以相同方式共享。
+  本分支及部署站点即按此约定进行分发。
+- 本项目已就使用事宜与原作者取得授权；其他范围的使用与再分发授权，请联系原作者
+  （[kivo.wiki](https://kivo.wiki)）确认。
