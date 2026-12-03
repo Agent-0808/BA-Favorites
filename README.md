@@ -3,7 +3,7 @@
 > [回到 master 分支](../../tree/master/)
 
 > [!NOTE]
-> 本分支由 GitHub Actions 手动触发生成，请勿直接修改。本文件与许可协议的来源是 master 分支的 `docs/`，每次数据更新时随快照同步覆盖。
+> 本分支由 GitHub Actions 手动触发生成，请勿直接修改。
 
 ## 目录结构
 
@@ -18,13 +18,8 @@ README.md            本文件
 ## 更新机制
 
 - 在 GitHub Actions 页面手动运行「更新数据」工作流（`workflow_dispatch`）。
-- 工作流从上游快照重建数据，仅当 `students.json` / `schools.json` 发生变化时才会提交。
-- 每次提交都是独立的根提交（孤儿快照），分支内容精确等于脚本输出，无上次快照残留。
-
-## 数据获取方式
-
-- 本分支的 `public/data/` 目录
-- GitHub Pages（master 构建时自动从这里拉取数据）
+- 构建输入始终来自上游，不从本分支回填，被上游删除的数据不会复现。
+- 仅当 `students.json` / `schools.json`（或 `docs/` 内的说明文件）发生变化时才会提交，提交从上次快照延续。
 
 ## 许可协议
 
