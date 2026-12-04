@@ -5527,33 +5527,6 @@
         "body_shape": "Large"
       },
       {
-        "page_id": 109,
-        "skin": "幼女",
-        "skin_jp": "幼女",
-        "skin_kr": "유녀",
-        "skin_en": "Small",
-        "skin_tw": "幼女",
-        "skin_cn": "小",
-        "avatar": "//static.kivo.wiki/images/students/%E6%98%A5%E5%8E%9F%20%E7%9E%AC/%E5%B9%BC%E5%A5%B3/avatar.png",
-        "spines": [
-          1586,
-          409,
-          731
-        ],
-        "is_install": true,
-        "is_install_cn": true,
-        "is_install_global": true,
-        "rarity": 3,
-        "limited": false,
-        "sd_model_image": "//static.kivo.wiki/images/students/%E6%98%A5%E5%8E%9F%20%E7%9E%AC/%E5%B9%BC%E5%A5%B3/sd_model.png",
-        "recollection_lobby_image": "//static.kivo.wiki/images/students/%E6%98%A5%E5%8E%9F%20%E7%9E%AC/%E5%B9%BC%E5%A5%B3/CH0066_home_Idle_01_0.7789999999999998.jpg",
-        "game_id": 10025,
-        "dev_name": "CH0066",
-        "age": null,
-        "height": null,
-        "body_shape": "Small"
-      },
-      {
         "page_id": 598,
         "skin": "泳装",
         "skin_jp": "水着",
@@ -20014,55 +19987,6 @@
     ]
   },
   {
-    "id": 606,
-    "family_name": "",
-    "given_name": "雪玲",
-    "family_name_jp": "",
-    "given_name_jp": "シュエリン",
-    "family_name_kr": "",
-    "given_name_kr": "슈에링",
-    "family_name_en": "",
-    "given_name_en": "Shunling",
-    "family_name_tw": "",
-    "given_name_tw": "小旬",
-    "family_name_cn": "",
-    "given_name_cn": "",
-    "school_id": 7,
-    "is_npc": false,
-    "tier": "normal",
-    "age": null,
-    "height": null,
-    "body_shape": "Small",
-    "pages": [
-      {
-        "page_id": 606,
-        "skin": "泳装",
-        "skin_jp": "水着",
-        "skin_kr": "수영복",
-        "skin_en": "Swimsuit",
-        "skin_tw": "泳装",
-        "skin_cn": "泳装",
-        "avatar": "//static.kivo.wiki/images/students/%20%E9%9B%AA%E7%8E%B2/%E6%B3%B3%E8%A3%85/Student_Portrait_CH0355_01_Collection.png",
-        "spines": [
-          1708,
-          1709
-        ],
-        "is_install": true,
-        "is_install_cn": false,
-        "is_install_global": true,
-        "rarity": 3,
-        "limited": false,
-        "sd_model_image": "//static.kivo.wiki/images/students/%20%E9%9B%AA%E7%8E%B2/%E6%B3%B3%E8%A3%85/EnemyInfo_CH0355_02.png",
-        "recollection_lobby_image": "//static.kivo.wiki/images/students/%20%E9%9B%AA%E7%8E%B2/%E6%B3%B3%E8%A3%85/CH0355_home_Start_Idle_01.webm_20260624_234349.575.jpg",
-        "game_id": 10144,
-        "dev_name": "CH0355_02",
-        "age": null,
-        "height": null,
-        "body_shape": "Small"
-      }
-    ]
-  },
-  {
     "id": 607,
     "family_name": "",
     "given_name": "谢玛塔",
@@ -21550,6 +21474,85 @@
         "age": null,
         "height": null,
         "body_shape": null
+      }
+    ]
+  },
+  {
+    "id": 109,
+    "family_name": "春原",
+    "given_name": "瞬",
+    "family_name_jp": "春原",
+    "given_name_jp": "シュン",
+    "family_name_kr": "스노하라",
+    "given_name_kr": "슌",
+    "family_name_en": "Sunohara",
+    "given_name_en": "Shun",
+    "family_name_tw": "春原",
+    "given_name_tw": "旬",
+    "family_name_cn": "春原",
+    "given_name_cn": "瞬",
+    "school_id": 7,
+    "is_npc": false,
+    "tier": "normal",
+    "age": null,
+    "height": null,
+    "body_shape": "Small",
+    "replaces": [
+      606
+    ],
+    "pages": [
+      {
+        "page_id": 109,
+        "skin": "幼女",
+        "skin_jp": "幼女",
+        "skin_kr": "유녀",
+        "skin_en": "Small",
+        "skin_tw": "幼女",
+        "skin_cn": "小",
+        "avatar": "//static.kivo.wiki/images/students/%E6%98%A5%E5%8E%9F%20%E7%9E%AC/%E5%B9%BC%E5%A5%B3/avatar.png",
+        "spines": [
+          1586,
+          409,
+          731
+        ],
+        "is_install": true,
+        "is_install_cn": true,
+        "is_install_global": true,
+        "rarity": 3,
+        "limited": false,
+        "sd_model_image": "//static.kivo.wiki/images/students/%E6%98%A5%E5%8E%9F%20%E7%9E%AC/%E5%B9%BC%E5%A5%B3/sd_model.png",
+        "recollection_lobby_image": "//static.kivo.wiki/images/students/%E6%98%A5%E5%8E%9F%20%E7%9E%AC/%E5%B9%BC%E5%A5%B3/CH0066_home_Idle_01_0.7789999999999998.jpg",
+        "game_id": 10025,
+        "dev_name": "CH0066",
+        "age": null,
+        "height": null,
+        "body_shape": "Small"
+      },
+      {
+        "page_id": 606,
+        "skin": "幼女,泳装",
+        "skin_jp": "幼女,水着",
+        "skin_kr": "유녀,수영복",
+        "skin_en": "Small,Swimsuit",
+        "skin_tw": "幼女,泳装",
+        "skin_cn": "小,泳装",
+        "avatar": "//static.kivo.wiki/images/students/%20%E9%9B%AA%E7%8E%B2/%E6%B3%B3%E8%A3%85/Student_Portrait_CH0355_01_Collection.png",
+        "spines": [
+          1708,
+          1709
+        ],
+        "is_install": true,
+        "is_install_cn": false,
+        "is_install_global": true,
+        "rarity": 3,
+        "limited": false,
+        "sd_model_image": "//static.kivo.wiki/images/students/%20%E9%9B%AA%E7%8E%B2/%E6%B3%B3%E8%A3%85/EnemyInfo_CH0355_02.png",
+        "recollection_lobby_image": "//static.kivo.wiki/images/students/%20%E9%9B%AA%E7%8E%B2/%E6%B3%B3%E8%A3%85/CH0355_home_Start_Idle_01.webm_20260624_234349.575.jpg",
+        "game_id": 10144,
+        "dev_name": "CH0355_02",
+        "age": null,
+        "height": null,
+        "body_shape": "Small"
       }
     ]
   }
