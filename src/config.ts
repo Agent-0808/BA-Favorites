@@ -1,4 +1,4 @@
-import type { BaSettings } from './core/types';
+import type { BaSettings, NameLang, UiSettings } from './core/types';
 
 /** 底部“我的最爱”的展示配置。 */
 export interface FavoritePanelConfig {
@@ -46,6 +46,15 @@ export interface PreferenceStatsConfig {
   heightCurveBandwidth: number;
 }
 
+/** 角色名称显示配置。 */
+export interface NameDisplayConfig {
+  /** 全局 UI 设置的 localStorage key，两种模式共用。 */
+  storageKey: string;
+  /** 可选名称语言，也是设置弹窗下拉选项的单一来源。 */
+  languages: { code: NameLang; label: string }[];
+  defaultSettings: UiSettings;
+}
+
 /** 调试工具配置。 */
 export interface DebugConfig {
   /** 开启调试存档面板的 query 参数；值为 1 时显示。 */
@@ -64,6 +73,7 @@ export interface AppConfig {
   favorites: FavoritePanelConfig;
   result: ResultConfig;
   preferenceStats: PreferenceStatsConfig;
+  nameDisplay: NameDisplayConfig;
   debug: DebugConfig;
   defaultSettings: BaSettings;
 }
@@ -97,6 +107,21 @@ export const CONFIG: AppConfig = {
     minValidSamples: 5,
     heightCurveMinSamples: 20,
     heightCurveBandwidth: 3
+  },
+  nameDisplay: {
+    storageKey: 'ba-favorite-picker-ui',
+    languages: [
+      { code: 'kivo', label: 'KivoWiki' },
+      { code: 'jp', label: 'JP' },
+      { code: 'en', label: 'EN' },
+      { code: 'kr', label: 'KR' },
+      { code: 'tw', label: 'zhtw' },
+      { code: 'cn', label: 'cn' }
+    ],
+    defaultSettings: {
+      nameLanguage: 'kivo',
+      showFamilyName: true
+    }
   },
   debug: {
     queryParam: 'debug'

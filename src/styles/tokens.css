@@ -66,6 +66,16 @@
     --ba-btn-shadow: 0 3px 2px rgba(0, 0, 0, 0.15);
     --ba-active: #466398;
 
+    /* ===== 设置弹窗（游戏设置界面风格） ===== */
+    --ba-panel-bg: #d8dadc;
+    --ba-card-a: #cedae3;
+    --ba-card-b: #f1f1f1;
+    --ba-card-border: #fefefd;
+    --ba-card-shadow: #616569;
+    --ba-seg-bg: #e6f2f6;
+    --ba-seg-off: #5484fd;
+    --ba-seg-on: #cf595b;
+
     /* ===== 角色瓦片宽度 ===== */
     --tile-width: 120px;
 }

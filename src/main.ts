@@ -15,12 +15,23 @@ import {
     type DebugFavoritesFile
 } from './core/serialize';
 import type { BaItem, BaSettings, PickerStateSnapshot } from './core/types';
-import { fetchJson, matchesBaScope, toItems, toSchoolGroups, type School, type SchoolGroups, type Student } from './data/ba';
+import {
+    applyDisplayName,
+    fetchJson,
+    matchesBaScope,
+    toItems,
+    toSchoolGroups,
+    type School,
+    type SchoolGroups,
+    type Student
+} from './data/ba';
 import { setupAboutDialog } from './ui/aboutDialog';
 import { createDialog } from './ui/dialog';
 import { ResultPage } from './ui/resultPage';
 import { PickerView } from './ui/pickerView';
+import { setupSettingsDialog } from './ui/settingsDialog';
 import { createStartScreen, type SaveSummary, type StartResult } from './ui/startScreen';
+import { getUiSettings, UI_SETTINGS_CHANGED_EVENT } from './ui/uiSettings';
 
 // 蔚蓝档案点击特效：暂无设置页，直接使用默认配置
 if (CLICK_FX_CONFIG.enabled) {
@@ -347,7 +358,7 @@ async function boot(): Promise<void> {
         const itemIdMigrations = buildItemIdMigrations(students);
 
         function buildScope(splitSkins: boolean): { items: BaItem[]; groups: SchoolGroups } {
-            const items = toItems(students, schools, splitSkins);
+            const items = toItems(students, schools, splitSkins, getUiSettings());
             return { items, groups: toSchoolGroups(items, schools) };
         }
 
@@ -402,6 +413,13 @@ async function boot(): Promise<void> {
                 nextBatchSize: byId<HTMLSelectElement>('nextBatchSize'),
                 statRemaining: byId('statRemaining')
             }, resultPage, () => items.filter(item => matchesBaScope(item, picker.getSettings())));
+
+            // 名称显示设置变更后只重算展示名并重绘，排序进度不受影响
+            window.addEventListener(UI_SETTINGS_CHANGED_EVENT, () => {
+                const nameSettings = getUiSettings();
+                for (const item of items) applyDisplayName(item, nameSettings);
+                view.update();
+            });
 
             byId<HTMLButtonElement>('resetBtn').addEventListener('click', () => {
                 if (!confirm('确定要清空所有进度并重新开始吗？')) return;
@@ -510,4 +528,5 @@ async function boot(): Promise<void> {
 }
 
 setupAboutDialog();
+setupSettingsDialog();
 void boot();

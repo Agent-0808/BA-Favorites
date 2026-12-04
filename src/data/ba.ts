@@ -1,10 +1,15 @@
 import { CONFIG } from '../config';
-import type { BaItem, BaSettings } from '../core/types';
+import type { BaItem, BaNameParts, BaSettings, NameLang, UiSettings } from '../core/types';
+import { formatFullName } from './nameFormat';
 
 /** students.json 中的页面（皮肤/形态）条目。 */
 export interface StudentPage {
   page_id: number;
   skin: string;
+  skin_jp?: string;
+  skin_kr?: string;
+  skin_en?: string;
+  skin_tw?: string;
   skin_cn?: string;
   avatar: string;
   is_install: boolean;
@@ -23,6 +28,14 @@ export interface Student {
   id: number;
   family_name?: string;
   given_name?: string;
+  family_name_jp?: string;
+  given_name_jp?: string;
+  family_name_kr?: string;
+  given_name_kr?: string;
+  family_name_en?: string;
+  given_name_en?: string;
+  family_name_tw?: string;
+  given_name_tw?: string;
   family_name_cn?: string;
   given_name_cn?: string;
   school_id: number;
@@ -72,33 +85,66 @@ function absoluteUrl(url: string | undefined): string {
   return url.startsWith('//') ? `https:${url}` : url;
 }
 
-/** 姓名与皮肤名使用的语言字段；接入 i18n 后在这里切换。 */
-const NAME_FIELDS = {
-  family: 'family_name',
-  given: 'given_name',
-  skin: 'skin'
-} as const;
+/** 支持的全部名称语言，顺序与设置弹窗无关，只用于遍历。 */
+const NAME_LANGS: NameLang[] = ['kivo', 'jp', 'en', 'kr', 'tw', 'cn'];
 
-/** 解析后的展示名：姓名保持拆分，皮肤名单独保留，便于后续隐藏姓氏或 i18n 重排。 */
-interface ItemName {
-  name: string;
-  familyName: string;
-  givenName: string;
-  skinLabel: string;
+/** 各语言在数据中的字段后缀；KivoWiki 使用无后缀字段。 */
+const NAME_SUFFIX: Record<NameLang, string> = {
+  kivo: '',
+  jp: '_jp',
+  kr: '_kr',
+  en: '_en',
+  tw: '_tw',
+  cn: '_cn'
+};
+
+/** 读取学生某个语言的姓或名，缺失时返回空串。 */
+function studentName(student: Student, base: 'family_name' | 'given_name', lang: NameLang): string {
+  const value = student[`${base}${NAME_SUFFIX[lang]}` as keyof Student];
+  return typeof value === 'string' ? value : '';
 }
 
-/** 组合 item 的展示名；姓名与皮肤名都保持可拆分。 */
-function resolveItemName(student: Student, page: StudentPage): ItemName {
-  const familyName = student[NAME_FIELDS.family] ?? '';
-  const givenName = student[NAME_FIELDS.given] ?? '';
-  const skinLabel = page[NAME_FIELDS.skin] ?? '';
-  const person = `${familyName}${givenName}` || `角色 ${student.id}`;
-  return {
-    familyName,
-    givenName,
-    skinLabel,
-    name: skinLabel ? `${person}(${skinLabel})` : person
+/** 读取形态某个语言的皮肤名，缺失时返回空串。 */
+function pageSkin(page: StudentPage, lang: NameLang): string {
+  const value = page[`skin${NAME_SUFFIX[lang]}` as keyof StudentPage];
+  return typeof value === 'string' ? value : '';
+}
+
+/** 收集 item 的各语言名称部件，切换显示语言时用它重算名称。 */
+function buildNameParts(student: Student, page: StudentPage): BaNameParts {
+  const parts: BaNameParts = {
+    family: {} as Record<NameLang, string>,
+    given: {} as Record<NameLang, string>,
+    skin: {} as Record<NameLang, string>
   };
+  for (const lang of NAME_LANGS) {
+    parts.family[lang] = studentName(student, 'family_name', lang);
+    parts.given[lang] = studentName(student, 'given_name', lang);
+    parts.skin[lang] = pageSkin(page, lang);
+  }
+  return parts;
+}
+
+/**
+ * 按当前显示设置重算 item 的名称字段。
+ * 姓与名都缺失时整体回退 KivoWiki；只缺一项时不混用语言，缺的留空。
+ * 皮肤名单独回退，目标语言为空则使用 KivoWiki。
+ */
+export function applyDisplayName(item: BaItem, settings: UiSettings): void {
+  const { family, given, skin } = item.nameParts;
+  const lang = settings.nameLanguage;
+  const useFallback = !family[lang] && !given[lang];
+  const nameLang: NameLang = useFallback ? 'kivo' : lang;
+  // KivoWiki 本身是中文，拼接格式按 cn 处理；整体回退时也使用中文格式
+  const formatLang: NameLang = nameLang === 'kivo' ? 'cn' : nameLang;
+  const skinLabel = skin[lang] || skin.kivo;
+
+  item.familyName = family[nameLang];
+  item.givenName = given[nameLang];
+  item.skinLabel = skinLabel;
+  item.name =
+    formatFullName(family[nameLang], given[nameLang], skinLabel, formatLang, settings.showFamilyName) ||
+    `角色 ${item.studentId}`;
 }
 
 /** 取基础形态页（skin 为空且有头像）；否则退化为第一个有头像的页。 */
@@ -155,11 +201,12 @@ function buildItem(
   page: StudentPage,
   schoolNames: Map<number, string>,
   id: string,
-  names: ItemName,
+  nameParts: BaNameParts,
   flags: PageFlags,
   hasCostumes: boolean,
   /** true：使用形态级档案；false：使用角色级聚合档案。 */
-  usePageStats: boolean
+  usePageStats: boolean,
+  nameSettings: UiSettings
 ): BaItem {
   const { ageRange, heightRange } = CONFIG.preferenceStats;
   const roleAge = cleanRange(student.age, ageRange);
@@ -175,12 +222,14 @@ function buildItem(
       }
     : { age: roleAge, height: roleHeight, bodyShape: roleBodyShape };
 
-  return {
+  const item: BaItem = {
     id,
-    name: names.name,
-    familyName: names.familyName,
-    givenName: names.givenName,
-    skinLabel: names.skinLabel,
+    // 名称字段先留空，由 applyDisplayName 按当前设置填充
+    name: '',
+    nameParts,
+    familyName: '',
+    givenName: '',
+    skinLabel: '',
     image: absoluteUrl(page.avatar),
     schoolId: student.school_id,
     schoolName: schoolNames.get(student.school_id) ?? `学校 ${student.school_id}`,
@@ -193,10 +242,17 @@ function buildItem(
     height: stats.height,
     bodyShape: stats.bodyShape
   };
+  applyDisplayName(item, nameSettings);
+  return item;
 }
 
 /** 把上游角色数据转换为 picker items；splitSkins 为真时每个形态一项。 */
-export function toItems(students: Student[], schools: School[], splitSkins = false): BaItem[] {
+export function toItems(
+  students: Student[],
+  schools: School[],
+  splitSkins = false,
+  nameSettings: UiSettings = CONFIG.nameDisplay.defaultSettings
+): BaItem[] {
   const schoolNames = new Map(schools.map(school => [school.id, school.name || school.name_cn || `学校 ${school.id}`]));
   const items: BaItem[] = [];
 
@@ -207,8 +263,20 @@ export function toItems(students: Student[], schools: School[], splitSkins = fal
       for (const page of pages) {
         // 没有任何头像的页无法在界面中展示。
         if (!page.avatar) continue;
-        const names = resolveItemName(student, page);
-        items.push(buildItem(student, page, schoolNames, `p${page.page_id}`, names, pageFlags(page), Boolean(page.skin), true));
+        const nameParts = buildNameParts(student, page);
+        items.push(
+          buildItem(
+            student,
+            page,
+            schoolNames,
+            `p${page.page_id}`,
+            nameParts,
+            pageFlags(page),
+            Boolean(page.skin),
+            true,
+            nameSettings
+          )
+        );
       }
       continue;
     }
@@ -217,17 +285,18 @@ export function toItems(students: Student[], schools: School[], splitSkins = fal
     // 没有任何头像的条目无法在界面中展示。
     if (!base) continue;
 
-    const names = resolveItemName(student, base);
+    const nameParts = buildNameParts(student, base);
     items.push(
       buildItem(
         student,
         base,
         schoolNames,
         `s${student.id}`,
-        names,
+        nameParts,
         mergePageFlags(pages),
         pages.some(page => Boolean(page.skin)),
-        false
+        false,
+        nameSettings
       )
     );
   }

@@ -44,10 +44,29 @@ export interface PickerOptions<T extends PickerItem = PickerItem, S extends Pick
   loadState?: () => PickerStateSnapshot<S> | undefined;
 }
 
+/** 角色名称的显示语言；kivo 为 KivoWiki 原始数据。 */
+export type NameLang = 'kivo' | 'jp' | 'en' | 'kr' | 'tw' | 'cn';
+
+/** 数据中各语言的名称部件；空串表示该语言缺失。 */
+export interface BaNameParts {
+  family: Record<NameLang, string>;
+  given: Record<NameLang, string>;
+  /** 形态（皮肤）名称，按语言拆分。 */
+  skin: Record<NameLang, string>;
+}
+
+/** 名称显示设置；全局生效，不写入 picker 存档。 */
+export interface UiSettings {
+  nameLanguage: NameLang;
+  showFamilyName: boolean;
+}
+
 /** 碧蓝档案角色条目。 */
 export interface BaItem extends PickerItem {
   name: string;
-  /** 拆分后的姓名，便于后续隐藏姓氏或 i18n 重排。 */
+  /** 各语言原始名称部件，切换显示语言时重算名称用。 */
+  nameParts: BaNameParts;
+  /** 拆分后的姓名，便于隐藏姓氏或按语言重排。 */
   familyName: string;
   givenName: string;
   /** 形态标签（皮肤名）；非拆模式为基础页标签，可能为空。 */

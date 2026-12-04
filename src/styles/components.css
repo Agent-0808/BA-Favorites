@@ -563,6 +563,13 @@
     border-bottom: none;
 }
 
+.ba-link-row svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+}
+
 .ba-link-arrow {
     font-size: 12px;
     color: var(--color-text-subtle);
@@ -583,6 +590,104 @@
     padding: 10px 12px;
     background: var(--color-bg);
     border-radius: var(--radius-sm);
+}
+
+/* ---------- 显示设置弹窗（参考上游 BA 设置界面） ---------- */
+
+.settings-pane {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px;
+    background: var(--ba-panel-bg);
+    border-radius: 9px;
+}
+
+/* 行式卡片：斜向浅灰渐变 + 白色描边 + 底部实边阴影 */
+.settings-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 12px;
+    background: linear-gradient(45deg, var(--ba-card-a), var(--ba-card-b));
+    border: 2px solid var(--ba-card-border);
+    border-radius: 4px;
+    box-shadow: 0 2px 1px var(--ba-card-shadow);
+    font-size: 15px;
+    font-weight: 500;
+    color: #2c3e50;
+    cursor: pointer;
+}
+
+/* 下拉沿用开始页的斜切造型，靠右对齐 */
+.settings-item .select-shell {
+    min-width: 150px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.settings-item .select-shell select {
+    width: 100%;
+}
+
+/* 双段启用 / 禁用开关：两段各自斜切，选中段深蓝底白字 */
+.seg-toggle {
+    position: relative;
+    display: inline-flex;
+    gap: 2px;
+    margin-left: auto;
+    padding: 2px;
+    background: var(--ba-seg-bg);
+    border-radius: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.seg-toggle input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.seg {
+    position: relative;
+    isolation: isolate;
+    min-width: 72px;
+    padding: 9px 16px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ba-seg-off);
+    transition: color 0.2s;
+}
+
+/* 斜切底板放在伪元素上，文字保持正视 */
+.seg::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--color-surface);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 1px 2px rgba(30, 90, 140, 0.18);
+    transform: skewX(var(--ba-skew));
+}
+
+/* 未选中的「启用」用红色提示，与游戏一致 */
+.seg-on {
+    color: var(--ba-seg-on);
+}
+
+.seg-toggle input:not(:checked) ~ .seg-off,
+.seg-toggle input:checked ~ .seg-on {
+    color: #ffffff;
+}
+
+.seg-toggle input:not(:checked) ~ .seg-off::before,
+.seg-toggle input:checked ~ .seg-on::before {
+    background: var(--ba-active);
+    box-shadow: none;
 }
 
 /* ---------- 已选列表拖拽 ---------- */

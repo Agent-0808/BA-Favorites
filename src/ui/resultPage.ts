@@ -1,6 +1,8 @@
 import { CONFIG } from '../config';
 import type { BaItem } from '../core/types';
+import { applyDisplayName } from '../data/ba';
 import { computePreferenceProfile, type NumericProfile, type ShapeProfile } from '../data/stats';
+import { getUiSettings, UI_SETTINGS_CHANGED_EVENT } from './uiSettings';
 
 export interface ResultPageElements {
     screen: HTMLElement;
@@ -52,6 +54,14 @@ export class ResultPage {
         });
         window.addEventListener('resize', () => {
             if (this.isOpen) this.layout();
+        });
+        // 结果页也提供显示设置入口，切换语言后需要自行重绘
+        window.addEventListener(UI_SETTINGS_CHANGED_EVENT, () => {
+            if (!this.isOpen) return;
+            const settings = getUiSettings();
+            for (const item of this.items) applyDisplayName(item, settings);
+            this.render();
+            this.layout();
         });
     }
 
