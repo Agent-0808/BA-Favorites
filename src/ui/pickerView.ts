@@ -2,6 +2,7 @@ import Sortable from 'sortablejs';
 import { CONFIG } from '../config';
 import type { Picker } from '../core/picker';
 import type { BaItem, BaSettings, PickerStateSnapshot } from '../core/types';
+import { fitSingleLineText } from '../utils/fitText';
 import type { ResultPage } from './resultPage';
 
 export interface PickerViewElements {
@@ -47,6 +48,8 @@ export class PickerView {
         this.initNextBatchOptions();
         this.bindEvents();
         this.initSortable();
+        // 窗口尺寸变化后重新计算名称字号；选择页隐藏时只恢复默认字号
+        window.addEventListener('resize', () => this.fitNames());
         // 初始渲染不播放入场动画
         this.lastEvaluatingKey = this.evaluatingKey(this.picker.getEvaluating());
         this.lastFavoritesCount = this.picker.getFavorites().length;
@@ -116,25 +119,12 @@ export class PickerView {
         }, 600);
     }
 
-    /**
-     * 名称单行自适应：字号从默认值逐级缩小到 9px，
-     * 仍放不下则由 CSS 的 text-overflow 省略号截断。
-     */
+    /** 候选瓦片与「我的最爱」的名称统一走单行字号自适应。 */
     private fitNames(): void {
-        const MIN_FONT_SIZE = 9;
-        const names = [
+        fitSingleLineText([
             ...this.elements.evaluating.querySelectorAll<HTMLElement>('.tile-name'),
             ...this.elements.favorites.querySelectorAll<HTMLElement>('.fav-name')
-        ];
-        for (const el of names) {
-            // 每次重绘先恢复默认字号，避免沿用上一次的缩小结果
-            el.style.fontSize = '';
-            let size = parseFloat(getComputedStyle(el).fontSize);
-            while (el.scrollWidth > el.clientWidth && size > MIN_FONT_SIZE) {
-                size -= 1;
-                el.style.fontSize = `${size}px`;
-            }
-        }
+        ]);
     }
 
     private bindEvents(): void {

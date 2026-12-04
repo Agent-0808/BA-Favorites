@@ -46,6 +46,12 @@ export interface PreferenceStatsConfig {
   heightCurveBandwidth: number;
 }
 
+/** 名称单行自适应的字号配置。 */
+export interface NameFitConfig {
+  /** 自适应字号的硬下限，单位 px；仍放不下时由 CSS 省略号截断。 */
+  minFontSize: number;
+}
+
 /** 角色名称显示配置。 */
 export interface NameDisplayConfig {
   /** 全局 UI 设置的 localStorage key，两种模式共用。 */
@@ -74,6 +80,7 @@ export interface AppConfig {
   result: ResultConfig;
   preferenceStats: PreferenceStatsConfig;
   nameDisplay: NameDisplayConfig;
+  nameFit: NameFitConfig;
   debug: DebugConfig;
   defaultSettings: BaSettings;
 }
@@ -122,6 +129,9 @@ export const CONFIG: AppConfig = {
       nameLanguage: 'kivo',
       showFamilyName: true
     }
+  },
+  nameFit: {
+    minFontSize: 8
   },
   debug: {
     queryParam: 'debug'

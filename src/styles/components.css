@@ -66,7 +66,8 @@
     right: 0;
     bottom: 0;
     left: 0;
-    padding: 5px 6px;
+    /* 名称背后是整条色带，去掉水平内边距换取更多可用宽度，只保留上下留白 */
+    padding: 5px 0;
     overflow: hidden;
     font-size: 12px;
     font-weight: 500;

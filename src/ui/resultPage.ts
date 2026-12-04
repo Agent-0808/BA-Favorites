@@ -2,6 +2,7 @@ import { CONFIG } from '../config';
 import type { BaItem } from '../core/types';
 import { applyDisplayName } from '../data/ba';
 import { computePreferenceProfile, type NumericProfile, type ShapeProfile } from '../data/stats';
+import { fitSingleLineText } from '../utils/fitText';
 import { getUiSettings, UI_SETTINGS_CHANGED_EVENT } from './uiSettings';
 
 export interface ResultPageElements {
@@ -514,5 +515,8 @@ export class ResultPage {
         grid.style.setProperty('--result-gap', `${gap}px`);
         grid.style.setProperty('--tile-width', `${tileWidth}px`);
         grid.style.width = `${blockWidth}px`;
+
+        // 卡片宽度确定后再按实际可用宽度收缩名称字号
+        fitSingleLineText(grid.querySelectorAll<HTMLElement>('.fav-name'));
     }
 }
