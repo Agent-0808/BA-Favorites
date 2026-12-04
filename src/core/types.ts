@@ -47,6 +47,11 @@ export interface PickerOptions<T extends PickerItem = PickerItem, S extends Pick
 /** 碧蓝档案角色条目。 */
 export interface BaItem extends PickerItem {
   name: string;
+  /** 拆分后的姓名，便于后续隐藏姓氏或 i18n 重排。 */
+  familyName: string;
+  givenName: string;
+  /** 形态标签（皮肤名）；非拆模式为基础页标签，可能为空。 */
+  skinLabel: string;
   image: string;
   schoolId: number;
   schoolName: string;
@@ -65,10 +70,6 @@ export interface BaItem extends PickerItem {
   age: number | null;
   height: number | null;
   bodyShape: string | null;
-  /** 角色级档案，拆皮肤模式下全部形态都缺该维度时回退使用。 */
-  roleAge: number | null;
-  roleHeight: number | null;
-  roleBodyShape: string | null;
 }
 
 /** 实装范围：不限或只看某个服务器。 */

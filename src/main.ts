@@ -193,6 +193,34 @@ function clearSavedState(splitSkins: boolean): void {
     }
 }
 
+/** 由数据中的 replaces 生成旧 item id 到新 id 的映射（数据重组后使用）。 */
+function buildItemIdMigrations(students: Student[]): Record<string, string> {
+    const migrations: Record<string, string> = {};
+    for (const student of students) {
+        for (const oldId of student.replaces ?? []) {
+            migrations[`s${oldId}`] = `s${student.id}`;
+        }
+    }
+    return migrations;
+}
+
+/** 把旧存档中的 item id 按映射迁移到新 id。 */
+function migrateItemIds(
+    state: PickerStateSnapshot<BaSettings>,
+    migrations: Record<string, string>
+): PickerStateSnapshot<BaSettings> {
+    const migrate = (id: string): string => migrations[id] ?? id;
+    const migrateList = (ids: string[]): string[] => ids.map(migrate);
+    return {
+        ...state,
+        eliminated: state.eliminated.map(entry => ({ id: migrate(entry.id), eliminatedBy: migrateList(entry.eliminatedBy) })),
+        survived: migrateList(state.survived),
+        current: migrateList(state.current),
+        evaluating: migrateList(state.evaluating),
+        favorites: migrateList(state.favorites)
+    };
+}
+
 /** 默认设置叠加指定模式下已保存的设置。 */
 function initialSettings(splitSkins: boolean): BaSettings {
     const saved = (readSavedState(splitSkins)?.settings ?? {}) as Partial<BaSettings>;
@@ -316,6 +344,7 @@ async function boot(): Promise<void> {
             fetchJson<Student[]>(CONFIG.studentsUrl),
             fetchJson<School[]>(CONFIG.schoolsUrl).catch(() => [] as School[])
         ]);
+        const itemIdMigrations = buildItemIdMigrations(students);
 
         function buildScope(splitSkins: boolean): { items: BaItem[]; groups: SchoolGroups } {
             const items = toItems(students, schools, splitSkins);
@@ -335,6 +364,7 @@ async function boot(): Promise<void> {
                 defaultSettings: result.settings,
                 getBatchSize,
                 shouldIncludeItem: matchesBaScope,
+                modifyState: (state) => migrateItemIds(state, itemIdMigrations),
                 saveState: (state) => {
                     try {
                         localStorage.setItem(key, JSON.stringify({ ...state, savedAt: Date.now() }));
