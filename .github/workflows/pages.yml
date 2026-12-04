@@ -47,6 +47,12 @@ jobs:
       - name: 构建项目
         run: npm run build
 
+      - name: 生成数据目录列表
+        uses: gacts/directory-listing@v1
+        with:
+          target: ./dist/data
+          ignore: .gitkeep
+
       - name: 设置 Pages
         uses: actions/configure-pages@v5
 
