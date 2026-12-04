@@ -46,6 +46,12 @@ export interface PreferenceStatsConfig {
   heightCurveBandwidth: number;
 }
 
+/** 调试工具配置。 */
+export interface DebugConfig {
+  /** 开启调试存档面板的 query 参数；值为 1 时显示。 */
+  queryParam: string;
+}
+
 export interface AppConfig {
   studentsUrl: string;
   schoolsUrl: string;
@@ -58,6 +64,7 @@ export interface AppConfig {
   favorites: FavoritePanelConfig;
   result: ResultConfig;
   preferenceStats: PreferenceStatsConfig;
+  debug: DebugConfig;
   defaultSettings: BaSettings;
 }
 
@@ -90,6 +97,9 @@ export const CONFIG: AppConfig = {
     minValidSamples: 5,
     heightCurveMinSamples: 20,
     heightCurveBandwidth: 3
+  },
+  debug: {
+    queryParam: 'debug'
   },
   defaultSettings: {
     minBatchSize: 2,

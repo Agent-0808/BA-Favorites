@@ -1057,3 +1057,21 @@
         animation: none;
     }
 }
+
+/* 调试存档导入导出（?debug=1） */
+.debug-tools {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: 20;
+}
+
+.debug-textarea {
+    width: 100%;
+    min-height: 180px;
+    box-sizing: border-box;
+    resize: vertical;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.4;
+}

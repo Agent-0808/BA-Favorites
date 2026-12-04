@@ -801,7 +801,7 @@ function isEliminatedArray(value: unknown): value is EliminatedItem[] {
 }
 
 /** 判断未知值是否为可安全交给 restoreState 的脱水状态。 */
-function isStateSnapshot<S extends PickerSettings>(value: unknown): value is PickerStateSnapshot<S> {
+export function isStateSnapshot<S extends PickerSettings>(value: unknown): value is PickerStateSnapshot<S> {
     if (!isRecord(value)) {
         return false;
     }

@@ -43,6 +43,8 @@ export interface StartScreenOptions {
 export interface StartScreen {
   show: () => void;
   hide: () => void;
+  /** 当前表单选中的模式（是否拆分皮肤）。 */
+  getSplitSkins: () => boolean;
 }
 
 function cloneSettings(settings: BaSettings): BaSettings {
@@ -397,6 +399,7 @@ export function createStartScreen(root: HTMLElement, options: StartScreenOptions
     },
     hide: () => {
       root.hidden = true;
-    }
+    },
+    getSplitSkins: () => draft.splitSkins
   };
 }

@@ -6,10 +6,18 @@ import './styles/start.css';
 
 import { BAClickFX } from 'ba-click-fx';
 import { CLICK_FX_CONFIG, CONFIG } from './config';
-import { Picker } from './core/picker';
-import type { BaItem, BaSettings } from './core/types';
+import { isStateSnapshot, Picker } from './core/picker';
+import {
+    dataFingerprint,
+    encodeDebugFavorites,
+    encodeDebugSave,
+    parseDebugFile,
+    type DebugFavoritesFile
+} from './core/serialize';
+import type { BaItem, BaSettings, PickerStateSnapshot } from './core/types';
 import { fetchJson, matchesBaScope, toItems, toSchoolGroups, type School, type SchoolGroups, type Student } from './data/ba';
 import { setupAboutDialog } from './ui/aboutDialog';
+import { createDialog } from './ui/dialog';
 import { ResultPage } from './ui/resultPage';
 import { PickerView } from './ui/pickerView';
 import { createStartScreen, type SaveSummary, type StartResult } from './ui/startScreen';
@@ -35,6 +43,124 @@ function byId<T extends HTMLElement>(id: string): T {
 /** 皮肤拆分模式使用独立存档，避免两种模式的进度互相干扰。 */
 function storageKey(splitSkins: boolean): string {
     return splitSkins ? `${CONFIG.localStorageKey}:skins` : CONFIG.localStorageKey;
+}
+
+/** 调试面板：?debug=1 时导入/导出存档或简易榜单，便于复现测试现场。 */
+function setupDebugTools(
+    getSplitSkins: () => boolean,
+    fingerprint: string,
+    onOpenFavorites: (file: DebugFavoritesFile) => void
+): void {
+    const debugEnabled = new URLSearchParams(location.search).get(CONFIG.debug.queryParam) === '1';
+    if (!debugEnabled) return;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ba-btn ba-btn--ghost debug-tools';
+    button.textContent = '调试存档';
+    document.body.append(button);
+
+    const textarea = document.createElement('textarea');
+    textarea.className = 'debug-textarea';
+    textarea.spellcheck = false;
+    textarea.placeholder = '点击导出按钮生成内容，或粘贴存档后导入';
+
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'application/json,.json';
+    fileInput.hidden = true;
+    fileInput.addEventListener('change', async () => {
+        const file = fileInput.files?.[0];
+        if (file) textarea.value = await file.text();
+    });
+
+    const hint = document.createElement('p');
+    hint.textContent =
+        '完整存档会写入 localStorage 并刷新\n简易榜单只含收藏顺序与设置，直接在结果页显示。';
+    const content = document.createElement('div');
+    content.append(hint, textarea, fileInput);
+
+    let dialog: ReturnType<typeof createDialog> | null = null;
+    dialog = createDialog({
+        title: '调试存档',
+        content,
+        actions: [
+            {
+                label: '导出完整存档',
+                close: false,
+                onClick: () => {
+                    const mode = getSplitSkins();
+                    try {
+                        const raw = localStorage.getItem(storageKey(mode));
+                        textarea.value = raw
+                            ? encodeDebugSave(JSON.parse(raw), mode, fingerprint)
+                            : '当前模式没有存档';
+                    } catch {
+                        textarea.value = '当前存档不是合法的 JSON';
+                    }
+                }
+            },
+            {
+                label: '导出简易榜单',
+                close: false,
+                onClick: () => {
+                    const mode = getSplitSkins();
+                    try {
+                        const raw = localStorage.getItem(storageKey(mode));
+                        if (!raw) {
+                            textarea.value = '当前模式没有存档';
+                            return;
+                        }
+                        const save = JSON.parse(raw) as { favorites?: unknown; settings?: unknown };
+                        const favorites = Array.isArray(save.favorites)
+                            ? save.favorites.filter((id): id is string => typeof id === 'string')
+                            : [];
+                        textarea.value = encodeDebugFavorites(favorites, save.settings ?? {}, mode, fingerprint);
+                    } catch {
+                        textarea.value = '当前存档不是合法的 JSON';
+                    }
+                }
+            },
+            { label: '选择文件', variant: 'gray', close: false, onClick: () => fileInput.click() },
+            {
+                label: '复制',
+                variant: 'gray',
+                close: false,
+                onClick: () => {
+                    void navigator.clipboard?.writeText(textarea.value);
+                }
+            },
+            {
+                label: '导入',
+                close: false,
+                onClick: () => {
+                    try {
+                        const { file, dataMismatch } = parseDebugFile(textarea.value, fingerprint, isStateSnapshot);
+                        if (dataMismatch && !confirm('数据指纹与当前数据不一致，部分角色可能被丢弃。继续？')) {
+                            return;
+                        }
+                        if (file.kind === 'favorites') {
+                            onOpenFavorites(file);
+                            dialog?.close();
+                            return;
+                        }
+                        if (
+                            file.splitSkins !== getSplitSkins() &&
+                            !confirm(`这是${file.splitSkins ? '皮肤拆分' : '普通'}模式的存档，将写入该模式。继续？`)
+                        ) {
+                            return;
+                        }
+                        localStorage.setItem(storageKey(file.splitSkins), JSON.stringify(file.save));
+                        location.reload();
+                    } catch (err) {
+                        alert(`导入失败：${err instanceof Error ? err.message : String(err)}`);
+                    }
+                }
+            },
+            { label: '关闭', variant: 'ghost' }
+        ]
+    });
+    button.addEventListener('click', () => dialog.open());
 }
 
 interface SavedStateLike {
@@ -274,6 +400,53 @@ async function boot(): Promise<void> {
 
         startScreen.show();
         loading.hidden = true;
+
+        // 简易榜单导入：未出现在榜单里的角色视为已淘汰，写入存档后直接展示结果页
+        const openDebugFavorites = (file: DebugFavoritesFile): void => {
+            const { items } = buildScope(file.splitSkins);
+            const settings: BaSettings = {
+                ...CONFIG.defaultSettings,
+                ...(file.settings as Partial<BaSettings>)
+            };
+            const roster = items.filter(item => matchesBaScope(item, settings));
+            const rosterMap = new Map(roster.map(item => [item.id, item]));
+            const favorites = file.favorites
+                .map(id => rosterMap.get(id))
+                .filter((item): item is BaItem => item !== undefined);
+            if (favorites.length === 0) {
+                throw new Error('榜单为空，或收藏的角色不在当前数据中');
+            }
+
+            const favoriteIds = new Set(favorites.map(item => item.id));
+            const snapshot: PickerStateSnapshot<BaSettings> = {
+                eliminated: roster
+                    .filter(item => !favoriteIds.has(item.id))
+                    .map(item => ({ id: item.id, eliminatedBy: [] })),
+                survived: [],
+                current: [],
+                evaluating: [],
+                favorites: favorites.map(item => item.id),
+                cycleTotal: favorites.length,
+                settings
+            };
+            localStorage.setItem(
+                storageKey(file.splitSkins),
+                JSON.stringify({ ...snapshot, savedAt: Date.now() })
+            );
+
+            const result = new ResultPage({
+                screen: byId('resultScreen'),
+                pickerScreen: byId('startScreen'),
+                grid: byId('resultGrid'),
+                count: byId('resultCount'),
+                backBtn: byId<HTMLButtonElement>('backToPickerBtn'),
+                profile: byId('preferenceProfile')
+            }, () => startScreen.show(), '返回设置');
+            startScreen.hide();
+            result.open(favorites, roster);
+        };
+
+        setupDebugTools(() => startScreen.getSplitSkins(), dataFingerprint(students), openDebugFavorites);
 
         // 调试预览：?debug_preview=9 直接展示等距抽样的结果页，不创建 picker，也不读写存档
         const previewCount = Math.floor(Number(new URLSearchParams(location.search).get('debug_preview')));
