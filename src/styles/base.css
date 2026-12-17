@@ -72,7 +72,8 @@ textarea {
     min-width: 112px;
     overflow: hidden;
     text-align: center;
-    background: var(--color-surface);
+    /* 底色与描边、下层数值带同色，避免斜切抗锯齿的接缝透出白色 */
+    background: var(--ba-navy);
     border: 2px solid var(--ba-navy);
     border-radius: var(--radius-md);
     box-shadow: 0 2px 8px rgba(47, 84, 137, 0.14);
@@ -93,6 +94,7 @@ textarea {
     font-size: 12px;
     font-weight: 700;
     color: var(--ba-th-text);
+    background: var(--color-surface);
 }
 
 .stat-value {
