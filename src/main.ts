@@ -437,14 +437,13 @@ async function boot(): Promise<void> {
             if (omitted > 0) notices.push(`仅展示前 ${CONFIG.share.maxItems} 名`);
             if (invalid > 0) notices.push(`有 ${invalid} 个无效条目已忽略`);
 
+            const elements = resultElements(byId('pickerScreen'));
+            elements.backBtn.classList.remove('ba-btn--gray');
+            elements.backBtn.classList.add('ba-btn--yellow');
             const result = new ResultPage(
-                resultElements(byId('pickerScreen')),
+                elements,
                 () => location.replace(cleanUrl()),
-                '我也要排一个',
-                {
-                    onShare: () => ({ url: location.href, omitted: 0 }),
-                    shareLabel: '复制链接'
-                }
+                '给我也整一个！'
             );
             byId('startScreen').hidden = true;
             byId('pickerScreen').hidden = true;

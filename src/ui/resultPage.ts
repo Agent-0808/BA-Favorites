@@ -23,8 +23,6 @@ export interface ResultPageElements {
 export interface ResultPageOptions {
     /** 生成分享链接；不传时隐藏分享按钮。 */
     onShare?: (items: BaItem[]) => { url: string; omitted: number };
-    /** 分享按钮文案，默认“分享”。 */
-    shareLabel?: string;
 }
 
 /** 瓦片的宽高比，与 CSS 的 aspect-ratio 保持一致。 */
@@ -56,7 +54,6 @@ export class ResultPage {
     private heightMode: 'dots' | 'curve' | null = null;
     private isOpen = false;
     private readonly onShare?: (items: BaItem[]) => { url: string; omitted: number };
-    private readonly shareBaseLabel: string;
     private shareFeedbackTimer: number | undefined;
 
     constructor(
@@ -66,7 +63,6 @@ export class ResultPage {
         options: ResultPageOptions = {}
     ) {
         this.onShare = options.onShare;
-        this.shareBaseLabel = options.shareLabel ?? '分享';
         elements.backBtn.textContent = backLabel;
         // 页面切换与历史记录由路由层负责，这里只通知调用方
         elements.backBtn.addEventListener('click', () => {
@@ -74,7 +70,7 @@ export class ResultPage {
         });
         if (this.onShare) {
             elements.shareBtn.hidden = false;
-            elements.shareBtn.textContent = this.shareBaseLabel;
+            elements.shareBtn.textContent = '分享';
             elements.shareBtn.addEventListener('click', () => {
                 if (!this.isOpen || !this.onShare) return;
                 const { url, omitted } = this.onShare(this.items);
@@ -108,7 +104,7 @@ export class ResultPage {
         this.isOpen = true;
         this.elements.title.textContent = options.title ?? '我的最爱';
         window.clearTimeout(this.shareFeedbackTimer);
-        this.elements.shareBtn.textContent = this.shareBaseLabel;
+        this.elements.shareBtn.textContent = '分享';
         const notice = options.notice ?? '';
         this.elements.notice.textContent = notice;
         this.elements.notice.hidden = !notice;
@@ -139,7 +135,7 @@ export class ResultPage {
         button.textContent = omitted > 0 ? `已复制（仅前 ${CONFIG.share.maxItems} 名）` : '已复制';
         window.clearTimeout(this.shareFeedbackTimer);
         this.shareFeedbackTimer = window.setTimeout(() => {
-            button.textContent = this.shareBaseLabel;
+            button.textContent = '分享';
         }, 2000);
     }
 
