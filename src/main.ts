@@ -14,6 +14,7 @@ import {
     splitSkinsToMode,
     type PageRoute
 } from './core/route';
+import { buildShareUrl, parseShareQuery } from './core/share';
 import {
     dataFingerprint,
     encodeDebugFavorites,
@@ -370,6 +371,94 @@ async function boot(): Promise<void> {
         }
 
         const initialRoute = parseRoute(location.hash);
+        /** 清掉 hash 的当前地址；保留 search 中的调试参数。 */
+        const cleanUrl = (): string => `${location.pathname}${location.search}`;
+
+        const resultElements = (pickerScreen: HTMLElement) => ({
+            screen: byId('resultScreen'),
+            pickerScreen,
+            grid: byId('resultGrid'),
+            count: byId('resultCount'),
+            title: byId('resultTitle'),
+            notice: byId('resultNotice'),
+            shareBtn: byId<HTMLButtonElement>('shareResultBtn'),
+            backBtn: byId<HTMLButtonElement>('backToPickerBtn'),
+            profile: byId('preferenceProfile')
+        });
+
+        function showShareError(message: string): void {
+            loading.hidden = true;
+            error.hidden = false;
+            error.textContent = '';
+            const text = document.createElement('p');
+            text.textContent = `分享链接无法打开：${message}`;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'ba-btn ba-btn--accent';
+            button.textContent = '开始排序';
+            button.addEventListener('click', () => location.replace(cleanUrl()));
+            error.append(text, button);
+        }
+
+        function openSharePage(query: string): void {
+            const parsed = parseShareQuery(query);
+            if (!parsed.ok) {
+                showShareError(parsed.message);
+                return;
+            }
+            const { splitSkins, favoriteIds, settings, omitted, invalid } = parsed.data;
+            const { items: allItems } = buildScope(splitSkins);
+            // 普通模式复用旧 id 迁移，皮肤拆分模式暂无迁移
+            const migrations: Record<string, string> = splitSkins ? {} : itemIdMigrations;
+            const migratedIds: string[] = [];
+            const seen = new Set<string>();
+            for (const id of favoriteIds) {
+                const mapped = migrations[id] ?? id;
+                if (seen.has(mapped)) continue;
+                seen.add(mapped);
+                migratedIds.push(mapped);
+            }
+            const itemMap = new Map(allItems.map(item => [item.id, item]));
+            const favorites: BaItem[] = [];
+            let missing = 0;
+            for (const id of migratedIds) {
+                const item = itemMap.get(id);
+                if (item) favorites.push(item);
+                else missing++;
+            }
+            if (favorites.length === 0) {
+                showShareError('链接中的角色均不在当前数据中');
+                return;
+            }
+
+            const roster = allItems.filter(item => matchesBaScope(item, settings));
+            const notices: string[] = [];
+            if (missing > 0) notices.push(`有 ${missing} 位角色在当前数据中找不到，已跳过`);
+            if (omitted > 0) notices.push(`仅展示前 ${CONFIG.share.maxItems} 名`);
+            if (invalid > 0) notices.push(`有 ${invalid} 个无效条目已忽略`);
+
+            const result = new ResultPage(
+                resultElements(byId('pickerScreen')),
+                () => location.replace(cleanUrl()),
+                '我也要排一个',
+                {
+                    onShare: () => ({ url: location.href, omitted: 0 }),
+                    shareLabel: '复制链接'
+                }
+            );
+            byId('startScreen').hidden = true;
+            byId('pickerScreen').hidden = true;
+            result.open(favorites, roster, { title: '分享的排行', notice: notices.join('；') });
+            document.title = '分享的排行 · BA Favorites';
+            loading.hidden = true;
+        }
+
+        // 分享页只读：优先于调试预览与本地路由，不创建开始页和 Picker，不读写排序存档
+        if (initialRoute.name === 'share') {
+            openSharePage(initialRoute.query);
+            return;
+        }
+
         const routeMode = initialRoute.name === 'pick' || initialRoute.name === 'result'
             ? initialRoute.mode
             : null;
@@ -390,9 +479,6 @@ async function boot(): Promise<void> {
         let session: PickerSession | null = null;
         /** 当前已应用的 hash，用于 popstate / hashchange 去重。 */
         let appliedHash = location.hash;
-
-        /** 清掉 hash 的当前地址；保留 search 中的调试参数。 */
-        const cleanUrl = (): string => `${location.pathname}${location.search}`;
 
         function showStart(): void {
             byId('pickerScreen').hidden = true;
@@ -442,14 +528,19 @@ async function boot(): Promise<void> {
             if (result.mode === 'continue') picker.setSettings(result.settings);
 
             const mode = splitSkinsToMode(result.splitSkins);
-            const resultPage = new ResultPage({
-                screen: byId('resultScreen'),
-                pickerScreen: byId('pickerScreen'),
-                grid: byId('resultGrid'),
-                count: byId('resultCount'),
-                backBtn: byId<HTMLButtonElement>('backToPickerBtn'),
-                profile: byId('preferenceProfile')
-            }, () => navigate({ name: 'pick', mode }, { replace: true }));
+            const resultPage = new ResultPage(
+                resultElements(byId('pickerScreen')),
+                () => navigate({ name: 'pick', mode }, { replace: true }),
+                '返回排序',
+                {
+                    onShare: (shareItems) => buildShareUrl(
+                        shareItems.map(item => item.id),
+                        picker.getSettings(),
+                        mode,
+                        location.href
+                    )
+                }
+            );
 
             const getRoster = (): BaItem[] => items.filter(item => matchesBaScope(item, picker.getSettings()));
             const view = new PickerView(picker, {
@@ -560,6 +651,11 @@ async function boot(): Promise<void> {
                 replaceStart();
                 return;
             }
+            if (route.name === 'share') {
+                // 分享页使用独立的只读启动流程，运行中进入时整页重载
+                location.reload();
+                return;
+            }
             applyRoute(route);
         }
 
@@ -610,18 +706,15 @@ async function boot(): Promise<void> {
             );
 
             let result: ResultPage;
-            result = new ResultPage({
-                screen: byId('resultScreen'),
-                pickerScreen: byId('startScreen'),
-                grid: byId('resultGrid'),
-                count: byId('resultCount'),
-                backBtn: byId<HTMLButtonElement>('backToPickerBtn'),
-                profile: byId('preferenceProfile')
-            }, () => {
-                result.hide();
-                startScreen.show();
-                document.title = 'BA Favorites';
-            }, '返回设置');
+            result = new ResultPage(
+                resultElements(byId('startScreen')),
+                () => {
+                    result.hide();
+                    startScreen.show();
+                    document.title = 'BA Favorites';
+                },
+                '返回设置'
+            );
             startScreen.hide();
             byId('pickerScreen').hidden = true;
             // 调试榜单不参与本地页面路由
@@ -642,18 +735,15 @@ async function boot(): Promise<void> {
                 const sample = Array.from({ length: count }, (_, index) => allItems[Math.floor(index * step)]);
 
                 let preview: ResultPage;
-                preview = new ResultPage({
-                    screen: byId('resultScreen'),
-                    pickerScreen: byId('startScreen'),
-                    grid: byId('resultGrid'),
-                    count: byId('resultCount'),
-                    backBtn: byId<HTMLButtonElement>('backToPickerBtn'),
-                    profile: byId('preferenceProfile')
-                }, () => {
-                    preview.hide();
-                    startScreen.show();
-                    document.title = 'BA Favorites';
-                }, '返回设置');
+                preview = new ResultPage(
+                    resultElements(byId('startScreen')),
+                    () => {
+                        preview.hide();
+                        startScreen.show();
+                        document.title = 'BA Favorites';
+                    },
+                    '返回设置'
+                );
 
                 startScreen.hide();
                 // 调试预览不参与本地路由，清掉 hash 避免刷新进入错误页面
@@ -664,12 +754,6 @@ async function boot(): Promise<void> {
                 loading.hidden = true;
                 return;
             }
-        }
-
-        // 分享页尚未接入，先把 #/share 回退到开始页
-        if (initialRoute.name === 'share') {
-            history.replaceState(null, '', `${cleanUrl()}#/`);
-            appliedHash = location.hash;
         }
 
         if (initialRoute.name === 'pick' || initialRoute.name === 'result') {

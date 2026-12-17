@@ -3,6 +3,7 @@ import type { BaItem } from '../core/types';
 import { applyDisplayName } from '../data/ba';
 import { computePreferenceProfile, type NumericProfile, type ShapeProfile } from '../data/stats';
 import { fitSingleLineText } from '../utils/fitText';
+import { createDialog } from './dialog';
 import { getUiSettings, UI_SETTINGS_CHANGED_EVENT } from './uiSettings';
 
 export interface ResultPageElements {
@@ -10,9 +11,20 @@ export interface ResultPageElements {
     pickerScreen: HTMLElement;
     grid: HTMLElement;
     count: HTMLElement;
+    /** 标题与提示条，供分享页改写文案。 */
+    title: HTMLElement;
+    notice: HTMLElement;
+    shareBtn: HTMLButtonElement;
     backBtn: HTMLButtonElement;
     /** 「喜好速写」统计区块容器。 */
     profile: HTMLElement;
+}
+
+export interface ResultPageOptions {
+    /** 生成分享链接；不传时隐藏分享按钮。 */
+    onShare?: (items: BaItem[]) => { url: string; omitted: number };
+    /** 分享按钮文案，默认“分享”。 */
+    shareLabel?: string;
 }
 
 /** 瓦片的宽高比，与 CSS 的 aspect-ratio 保持一致。 */
@@ -43,17 +55,34 @@ export class ResultPage {
     /** 身高图的显示模式；null 表示按样本量自动选择。 */
     private heightMode: 'dots' | 'curve' | null = null;
     private isOpen = false;
+    private readonly onShare?: (items: BaItem[]) => { url: string; omitted: number };
+    private readonly shareBaseLabel: string;
+    private shareFeedbackTimer: number | undefined;
 
     constructor(
         private readonly elements: ResultPageElements,
         private readonly onBack: () => void,
-        backLabel = '返回排序'
+        backLabel = '返回排序',
+        options: ResultPageOptions = {}
     ) {
+        this.onShare = options.onShare;
+        this.shareBaseLabel = options.shareLabel ?? '分享';
         elements.backBtn.textContent = backLabel;
         // 页面切换与历史记录由路由层负责，这里只通知调用方
         elements.backBtn.addEventListener('click', () => {
             if (this.isOpen) this.onBack();
         });
+        if (this.onShare) {
+            elements.shareBtn.hidden = false;
+            elements.shareBtn.textContent = this.shareBaseLabel;
+            elements.shareBtn.addEventListener('click', () => {
+                if (!this.isOpen || !this.onShare) return;
+                const { url, omitted } = this.onShare(this.items);
+                void this.copyShareLink(url, omitted);
+            });
+        } else {
+            elements.shareBtn.hidden = true;
+        }
         window.addEventListener('resize', () => {
             if (this.isOpen) this.layout();
         });
@@ -67,12 +96,22 @@ export class ResultPage {
         });
     }
 
-    open(items: BaItem[], roster: BaItem[] = []): void {
+    open(
+        items: BaItem[],
+        roster: BaItem[] = [],
+        options: { title?: string; notice?: string } = {}
+    ): void {
         if (items.length === 0) return;
         this.items = items;
         this.roster = roster;
         this.heightMode = null;
         this.isOpen = true;
+        this.elements.title.textContent = options.title ?? '我的最爱';
+        window.clearTimeout(this.shareFeedbackTimer);
+        this.elements.shareBtn.textContent = this.shareBaseLabel;
+        const notice = options.notice ?? '';
+        this.elements.notice.textContent = notice;
+        this.elements.notice.hidden = !notice;
         this.elements.pickerScreen.hidden = true;
         this.elements.screen.hidden = false;
         this.render();
@@ -85,6 +124,50 @@ export class ResultPage {
         if (!this.isOpen) return;
         this.isOpen = false;
         this.elements.screen.hidden = true;
+    }
+
+    /** 复制分享链接；剪贴板不可用时弹出弹窗让用户手动复制。 */
+    private async copyShareLink(url: string, omitted: number): Promise<void> {
+        const button = this.elements.shareBtn;
+        try {
+            if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+            await navigator.clipboard.writeText(url);
+        } catch {
+            this.showShareDialog(url);
+            return;
+        }
+        button.textContent = omitted > 0 ? `已复制（仅前 ${CONFIG.share.maxItems} 名）` : '已复制';
+        window.clearTimeout(this.shareFeedbackTimer);
+        this.shareFeedbackTimer = window.setTimeout(() => {
+            button.textContent = this.shareBaseLabel;
+        }, 2000);
+    }
+
+    private showShareDialog(url: string): void {
+        const textarea = document.createElement('textarea');
+        textarea.className = 'share-link-textarea';
+        textarea.readOnly = true;
+        textarea.value = url;
+        const content = document.createElement('div');
+        content.append(textarea);
+        const dialog = createDialog({
+            title: '复制分享链接',
+            content,
+            actions: [
+                {
+                    label: '复制',
+                    close: false,
+                    onClick: () => {
+                        textarea.select();
+                        void navigator.clipboard?.writeText(textarea.value);
+                    }
+                },
+                { label: '关闭', variant: 'ghost' }
+            ]
+        });
+        dialog.open();
+        textarea.focus();
+        textarea.select();
     }
 
     private render(): void {

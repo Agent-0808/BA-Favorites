@@ -80,6 +80,16 @@ export interface RouteConfig {
   defaultMode: SplitMode;
 }
 
+/** 分享结果页配置。 */
+export interface ShareConfig {
+  /** 分享格式版本，写入 v 参数。 */
+  version: number;
+  /** 单条分享链接最多包含的角色数。 */
+  maxItems: number;
+  /** 学校 id 列表最多保留的数量，防止超长参数。 */
+  maxSchools: number;
+}
+
 export interface AppConfig {
   studentsUrl: string;
   schoolsUrl: string;
@@ -96,6 +106,7 @@ export interface AppConfig {
   nameFit: NameFitConfig;
   debug: DebugConfig;
   route: RouteConfig;
+  share: ShareConfig;
   defaultSettings: BaSettings;
 }
 
@@ -158,6 +169,11 @@ export const CONFIG: AppConfig = {
       share: '/share'
     },
     defaultMode: '0'
+  },
+  share: {
+    version: 1,
+    maxItems: 100,
+    maxSchools: 200
   },
   defaultSettings: {
     minBatchSize: 2,

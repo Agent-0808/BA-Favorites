@@ -230,7 +230,7 @@
         <section class="picker result-page" id="resultScreen" hidden>
             <header class="app-header">
                 <div class="header-left">
-                    <h1>我的最爱</h1>
+                    <h1 id="resultTitle">我的最爱</h1>
                     <p class="subtitle">共 <span id="resultCount">0</span> 位</p>
                 </div>
                 <div class="header-side">
@@ -242,10 +242,12 @@
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
                         </button>
                     </div>
+                    <button type="button" class="ba-btn ba-btn--accent" id="shareResultBtn" hidden>分享</button>
                     <button type="button" class="ba-btn ba-btn--gray" id="backToPickerBtn">返回排序</button>
                 </div>
             </header>
             <main class="result-body">
+                <p class="result-notice" id="resultNotice" hidden></p>
                 <div class="result-grid" id="resultGrid"></div>
                 <!-- 喜好速写：年龄 / 身高 / 体型统计，内容由脚本渲染 -->
                 <section class="preference" id="preferenceProfile" hidden></section>
