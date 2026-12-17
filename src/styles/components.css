@@ -61,24 +61,49 @@
     transform: skewX(var(--ba-skew-back)) scale(1.18);
 }
 
-.tile-name {
+/* 瓦片底部半透明条带：名称与最爱排名共用 */
+.tile-name,
+.tile-love {
     position: absolute;
     right: 0;
-    bottom: 0;
+    /* 向下多延伸 1px，抵消亚像素缩放后底边的缝隙（超出部分被 .tile 的 overflow: hidden 裁掉） */
+    bottom: -1px;
     left: 0;
+    color: #ffffff;
+    background: var(--ba-band);
+    transform: skewX(var(--ba-skew-back)) scale(1.18);
+    transform-origin: bottom center;
+}
+
+.tile-name {
     /* 名称背后是整条色带，去掉水平内边距换取更多可用宽度，只保留上下留白 */
     padding: 5px 0;
     overflow: hidden;
     font-size: 12px;
     font-weight: 500;
     line-height: 1.3;
-    color: #ffffff;
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
-    background: var(--ba-band);
-    transform: skewX(var(--ba-skew-back)) scale(1.18);
-    transform-origin: bottom center;
+}
+
+/* 半透明条带：粉色爱心 + 排名 */
+.tile-love {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 6px 2px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.tile-love .heart {
+    font-size: 14px;
+    line-height: 1;
+    color: #ff7fb6;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* 新一批候选卡片的翻牌入场；transform 需带上斜切，避免动画期间卡片“变正” */
@@ -189,33 +214,6 @@
 
 .fav-item.is-entering .tile-love {
     animation: rank-pop 0.36s ease-out 0.14s both;
-}
-
-/* 半透明条带：粉色爱心 + 排名 */
-.tile-love {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    justify-content: center;
-    padding: 1px 6px 2px;
-    font-size: 13px;
-    font-weight: 700;
-    line-height: 1.15;
-    color: #ffffff;
-    background: var(--ba-band);
-    transform: skewX(var(--ba-skew-back)) scale(1.18);
-    transform-origin: bottom center;
-}
-
-.tile-love .heart {
-    font-size: 14px;
-    line-height: 1;
-    color: #ff7fb6;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* 图片外的名称 */
