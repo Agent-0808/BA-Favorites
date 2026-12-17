@@ -50,8 +50,9 @@ export class ResultPage {
         backLabel = '返回排序'
     ) {
         elements.backBtn.textContent = backLabel;
+        // 页面切换与历史记录由路由层负责，这里只通知调用方
         elements.backBtn.addEventListener('click', () => {
-            if (this.isOpen) this.close();
+            if (this.isOpen) this.onBack();
         });
         window.addEventListener('resize', () => {
             if (this.isOpen) this.layout();
@@ -79,12 +80,11 @@ export class ResultPage {
         window.scrollTo({ top: 0 });
     }
 
-    close(): void {
+    /** 隐藏结果页；页面显示权由路由层控制，不在这里切换 pickerScreen。 */
+    hide(): void {
         if (!this.isOpen) return;
         this.isOpen = false;
         this.elements.screen.hidden = true;
-        this.elements.pickerScreen.hidden = false;
-        this.onBack();
     }
 
     private render(): void {

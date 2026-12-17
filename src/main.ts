@@ -8,13 +8,20 @@ import { BAClickFX } from 'ba-click-fx';
 import { CLICK_FX_CONFIG, CONFIG } from './config';
 import { isStateSnapshot, Picker } from './core/picker';
 import {
+    modeToSplitSkins,
+    parseRoute,
+    routeToHash,
+    splitSkinsToMode,
+    type PageRoute
+} from './core/route';
+import {
     dataFingerprint,
     encodeDebugFavorites,
     encodeDebugSave,
     parseDebugFile,
     type DebugFavoritesFile
 } from './core/serialize';
-import type { BaItem, BaSettings, PickerStateSnapshot } from './core/types';
+import type { BaItem, BaSettings, PickerStateSnapshot, SplitMode } from './core/types';
 import {
     applyDisplayName,
     fetchJson,
@@ -362,7 +369,53 @@ async function boot(): Promise<void> {
             return { items, groups: toSchoolGroups(items, schools) };
         }
 
-        function openPicker(result: StartResult): void {
+        const initialRoute = parseRoute(location.hash);
+        const routeMode = initialRoute.name === 'pick' || initialRoute.name === 'result'
+            ? initialRoute.mode
+            : null;
+        const canRestoreFromRoute = routeMode !== null && getSaveSummary(modeToSplitSkins(routeMode)) !== null;
+        // 直接打开选择页/结果页时开始页表单跟随 URL 模式；其余情况沿用原有规则
+        const initialSplitSkins = canRestoreFromRoute && routeMode !== null
+            ? modeToSplitSkins(routeMode)
+            : !readSavedState(false) && Boolean(readSavedState(true));
+
+        interface PickerSession {
+            picker: Picker<BaItem, BaSettings>;
+            view: PickerView;
+            resultPage: ResultPage;
+            mode: SplitMode;
+            /** 当前设置下与候选池同源的全体角色，用作结果页统计基准。 */
+            getRoster: () => BaItem[];
+        }
+        let session: PickerSession | null = null;
+        /** 当前已应用的 hash，用于 popstate / hashchange 去重。 */
+        let appliedHash = location.hash;
+
+        /** 清掉 hash 的当前地址；保留 search 中的调试参数。 */
+        const cleanUrl = (): string => `${location.pathname}${location.search}`;
+
+        function showStart(): void {
+            byId('pickerScreen').hidden = true;
+            byId('resultScreen').hidden = true;
+            startScreen.show();
+            document.title = 'BA Favorites';
+        }
+
+        function replaceStart(): void {
+            history.replaceState(null, '', `${cleanUrl()}#/`);
+            appliedHash = location.hash;
+            showStart();
+        }
+
+        function navigate(route: PageRoute, options: { replace?: boolean } = {}): void {
+            const hash = routeToHash(route);
+            if (options.replace) history.replaceState(null, '', `${cleanUrl()}${hash}`);
+            else history.pushState(null, '', `${cleanUrl()}${hash}`);
+            appliedHash = hash;
+            applyRoute(route);
+        }
+
+        function createPickerSession(result: StartResult): void {
             const { items } = buildScope(result.splitSkins);
             if (result.mode === 'fresh') clearSavedState(result.splitSkins);
 
@@ -388,7 +441,7 @@ async function boot(): Promise<void> {
             // 继续上次时按开始页传入的存档配置恢复，避免表单修改改变已有进度
             if (result.mode === 'continue') picker.setSettings(result.settings);
 
-            let view: PickerView;
+            const mode = splitSkinsToMode(result.splitSkins);
             const resultPage = new ResultPage({
                 screen: byId('resultScreen'),
                 pickerScreen: byId('pickerScreen'),
@@ -396,9 +449,10 @@ async function boot(): Promise<void> {
                 count: byId('resultCount'),
                 backBtn: byId<HTMLButtonElement>('backToPickerBtn'),
                 profile: byId('preferenceProfile')
-            }, () => view.update());
+            }, () => navigate({ name: 'pick', mode }, { replace: true }));
 
-            view = new PickerView(picker, {
+            const getRoster = (): BaItem[] => items.filter(item => matchesBaScope(item, picker.getSettings()));
+            const view = new PickerView(picker, {
                 evaluating: byId('evaluating'),
                 favorites: byId('favorites'),
                 favoritesMeta: byId('favoritesMeta'),
@@ -412,7 +466,7 @@ async function boot(): Promise<void> {
                 progressText: byId('progressText'),
                 nextBatchSize: byId<HTMLSelectElement>('nextBatchSize'),
                 statRemaining: byId('statRemaining')
-            }, resultPage, () => items.filter(item => matchesBaScope(item, picker.getSettings())));
+            }, () => navigate({ name: 'result', mode }));
 
             // 名称显示设置变更后只重算展示名并重绘，排序进度不受影响
             window.addEventListener(UI_SETTINGS_CHANGED_EVENT, () => {
@@ -427,27 +481,100 @@ async function boot(): Promise<void> {
                 view.update();
             });
 
-            // 配置集中在开始页，返回时利用存档重新进入配置流程
-            byId<HTMLButtonElement>('backBtn').addEventListener('click', () => location.reload());
+            // 配置集中在开始页，返回时清掉 hash 整页重载，保证表单与存档摘要最新
+            byId<HTMLButtonElement>('backBtn').addEventListener('click', () => location.replace(cleanUrl()));
 
-            startScreen.hide();
-            byId('pickerScreen').hidden = false;
-            // 初始渲染发生在选择页隐藏时，显示后重绘一次，让长名称按实际宽度缩小字号
-            view.update();
+            session = { picker, view, resultPage, mode, getRoster };
+        }
+
+        function restoreSession(mode: SplitMode): boolean {
+            const splitSkins = modeToSplitSkins(mode);
+            if (!getSaveSummary(splitSkins)) return false;
+            // 直接打开页面时没有开始页表单，按存档内设置以“继续上次”的方式恢复
+            createPickerSession({
+                splitSkins,
+                settings: initialSettings(splitSkins),
+                mode: 'continue'
+            });
+            return session !== null;
+        }
+
+        function applyRoute(route: PageRoute): void {
+            if (route.name === 'start') {
+                // 已经离开开始页时后退到开始页直接重载，避免重复创建实例与存档摘要过期
+                if (session) {
+                    location.replace(cleanUrl());
+                    return;
+                }
+                showStart();
+                return;
+            }
+
+            if (route.name === 'pick' || route.name === 'result') {
+                // 普通模式与皮肤拆分模式的 picker 实例互不通用，切换 mode 时整页重载到目标路由
+                if (session && session.mode !== route.mode) {
+                    history.replaceState(null, '', `${cleanUrl()}${routeToHash(route)}`);
+                    location.reload();
+                    return;
+                }
+                if (!session && !restoreSession(route.mode)) {
+                    replaceStart();
+                    return;
+                }
+                const active = session;
+                if (!active) {
+                    replaceStart();
+                    return;
+                }
+
+                if (route.name === 'pick') {
+                    active.resultPage.hide();
+                    startScreen.hide();
+                    byId('pickerScreen').hidden = false;
+                    active.view.update();
+                    document.title = '排序中 · BA Favorites';
+                    window.scrollTo({ top: 0 });
+                    return;
+                }
+
+                const favorites = active.picker.getFavorites();
+                if (favorites.length === 0) {
+                    navigate({ name: 'pick', mode: route.mode }, { replace: true });
+                    return;
+                }
+                startScreen.hide();
+                active.resultPage.open(favorites, active.getRoster());
+                document.title = '我的最爱 · BA Favorites';
+                return;
+            }
+
+            // 分享页尚未接入，非法路由也先回退开始页
+            replaceStart();
+        }
+
+        function syncFromLocation(): void {
+            if (location.hash === appliedHash) return;
+            appliedHash = location.hash;
+            const route = parseRoute(location.hash);
+            if (route.name === 'unknown') {
+                replaceStart();
+                return;
+            }
+            applyRoute(route);
         }
 
         const startScreen = createStartScreen(byId('startScreen'), {
             buildScope,
             // 只有皮肤模式存在存档时，默认进入皮肤模式
-            initialSplitSkins: !readSavedState(false) && Boolean(readSavedState(true)),
+            initialSplitSkins,
             initialSettings,
             getSaveSummary,
             onDeleteSave: (splitSkins) => clearSavedState(splitSkins),
-            onStart: openPicker
+            onStart: (result) => {
+                createPickerSession(result);
+                navigate({ name: 'pick', mode: splitSkinsToMode(result.splitSkins) });
+            }
         });
-
-        startScreen.show();
-        loading.hidden = true;
 
         // 简易榜单导入：未出现在榜单里的角色视为已淘汰，写入存档后直接展示结果页
         const openDebugFavorites = (file: DebugFavoritesFile): void => {
@@ -482,15 +609,24 @@ async function boot(): Promise<void> {
                 JSON.stringify({ ...snapshot, savedAt: Date.now() })
             );
 
-            const result = new ResultPage({
+            let result: ResultPage;
+            result = new ResultPage({
                 screen: byId('resultScreen'),
                 pickerScreen: byId('startScreen'),
                 grid: byId('resultGrid'),
                 count: byId('resultCount'),
                 backBtn: byId<HTMLButtonElement>('backToPickerBtn'),
                 profile: byId('preferenceProfile')
-            }, () => startScreen.show(), '返回设置');
+            }, () => {
+                result.hide();
+                startScreen.show();
+                document.title = 'BA Favorites';
+            }, '返回设置');
             startScreen.hide();
+            byId('pickerScreen').hidden = true;
+            // 调试榜单不参与本地页面路由
+            history.replaceState(null, '', cleanUrl());
+            appliedHash = location.hash;
             result.open(favorites, roster);
         };
 
@@ -501,24 +637,59 @@ async function boot(): Promise<void> {
         if (Number.isFinite(previewCount) && previewCount > 0) {
             const { items: allItems } = buildScope(false);
             const count = Math.min(previewCount, allItems.length);
-            if (count === 0) return;
+            if (count > 0) {
+                const step = allItems.length / count;
+                const sample = Array.from({ length: count }, (_, index) => allItems[Math.floor(index * step)]);
 
-            const step = allItems.length / count;
-            const sample = Array.from({ length: count }, (_, index) => allItems[Math.floor(index * step)]);
+                let preview: ResultPage;
+                preview = new ResultPage({
+                    screen: byId('resultScreen'),
+                    pickerScreen: byId('startScreen'),
+                    grid: byId('resultGrid'),
+                    count: byId('resultCount'),
+                    backBtn: byId<HTMLButtonElement>('backToPickerBtn'),
+                    profile: byId('preferenceProfile')
+                }, () => {
+                    preview.hide();
+                    startScreen.show();
+                    document.title = 'BA Favorites';
+                }, '返回设置');
 
-            const preview = new ResultPage({
-                screen: byId('resultScreen'),
-                pickerScreen: byId('startScreen'),
-                grid: byId('resultGrid'),
-                count: byId('resultCount'),
-                backBtn: byId<HTMLButtonElement>('backToPickerBtn'),
-                profile: byId('preferenceProfile')
-            }, () => startScreen.show(), '返回设置');
-
-            startScreen.hide();
-            // 基准与正常路径一致：抽样作为榜单，全量作为 roster
-            preview.open(sample, allItems);
+                startScreen.hide();
+                // 调试预览不参与本地路由，清掉 hash 避免刷新进入错误页面
+                history.replaceState(null, '', cleanUrl());
+                appliedHash = location.hash;
+                // 基准与正常路径一致：抽样作为榜单，全量作为 roster
+                preview.open(sample, allItems);
+                loading.hidden = true;
+                return;
+            }
         }
+
+        // 分享页尚未接入，先把 #/share 回退到开始页
+        if (initialRoute.name === 'share') {
+            history.replaceState(null, '', `${cleanUrl()}#/`);
+            appliedHash = location.hash;
+        }
+
+        if (initialRoute.name === 'pick' || initialRoute.name === 'result') {
+            if (restoreSession(initialRoute.mode)) {
+                applyRoute(initialRoute);
+            } else {
+                replaceStart();
+            }
+        } else {
+            // #/start 与非法 hash 规范化为 #/
+            if (initialRoute.name === 'unknown' || location.hash === '#/start') {
+                history.replaceState(null, '', `${cleanUrl()}#/`);
+                appliedHash = location.hash;
+            }
+            showStart();
+        }
+        loading.hidden = true;
+
+        window.addEventListener('popstate', syncFromLocation);
+        window.addEventListener('hashchange', syncFromLocation);
     } catch (err) {
         console.error(err);
         loading.hidden = true;

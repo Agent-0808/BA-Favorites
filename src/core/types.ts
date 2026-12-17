@@ -94,6 +94,9 @@ export interface BaItem extends PickerItem {
 /** 实装范围：不限或只看某个服务器。 */
 export type ServerScope = 'all' | 'jp' | 'cn' | 'global';
 
+/** URL 路由中的模式参数：0 普通，1 皮肤拆分。 */
+export type SplitMode = '0' | '1';
+
 /** 页面自定义设置。 */
 export interface BaSettings extends PickerSettings {
   /** 是否把每个形态（含皮肤）拆成独立 item。 */

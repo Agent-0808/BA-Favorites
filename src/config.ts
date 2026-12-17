@@ -1,4 +1,4 @@
-import type { BaSettings, NameLang, UiSettings } from './core/types';
+import type { BaSettings, NameLang, SplitMode, UiSettings } from './core/types';
 
 /** 底部“我的最爱”的展示配置。 */
 export interface FavoritePanelConfig {
@@ -67,6 +67,19 @@ export interface DebugConfig {
   queryParam: string;
 }
 
+/** hash 页面路由配置。 */
+export interface RouteConfig {
+  /** 各页面的 hash 路径，均以 / 开头。 */
+  paths: {
+    start: string;
+    pick: string;
+    result: string;
+    share: string;
+  };
+  /** URL 缺少 mode 时使用的默认模式。 */
+  defaultMode: SplitMode;
+}
+
 export interface AppConfig {
   studentsUrl: string;
   schoolsUrl: string;
@@ -82,6 +95,7 @@ export interface AppConfig {
   nameDisplay: NameDisplayConfig;
   nameFit: NameFitConfig;
   debug: DebugConfig;
+  route: RouteConfig;
   defaultSettings: BaSettings;
 }
 
@@ -135,6 +149,15 @@ export const CONFIG: AppConfig = {
   },
   debug: {
     queryParam: 'debug'
+  },
+  route: {
+    paths: {
+      start: '/',
+      pick: '/pick',
+      result: '/result',
+      share: '/share'
+    },
+    defaultMode: '0'
   },
   defaultSettings: {
     minBatchSize: 2,

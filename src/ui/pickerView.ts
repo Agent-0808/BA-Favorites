@@ -3,7 +3,6 @@ import { CONFIG } from '../config';
 import type { Picker } from '../core/picker';
 import type { BaItem, BaSettings, PickerStateSnapshot } from '../core/types';
 import { fitSingleLineText } from '../utils/fitText';
-import type { ResultPage } from './resultPage';
 
 export interface PickerViewElements {
     evaluating: HTMLElement;
@@ -41,9 +40,8 @@ export class PickerView {
     constructor(
         private readonly picker: Picker<BaItem, BaSettings>,
         private readonly elements: PickerViewElements,
-        private readonly resultPage: ResultPage,
-        /** 当前设置下与候选池同源的全体角色，用作结果页统计基准。 */
-        private readonly getRoster: () => BaItem[]
+        /** 打开结果页的导航回调，由路由层统一处理页面切换。 */
+        private readonly onOpenResult: () => void
     ) {
         this.initNextBatchOptions();
         this.bindEvents();
@@ -131,7 +129,7 @@ export class PickerView {
         const { pickBtn, passBtn, undoBtn, redoBtn, nextBatchSize, resultBtn } = this.elements;
 
         resultBtn.addEventListener('click', () => {
-            this.resultPage.open(this.picker.getFavorites(), this.getRoster());
+            this.onOpenResult();
         });
 
         pickBtn.addEventListener('click', () => {
